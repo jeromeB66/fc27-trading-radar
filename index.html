@@ -7,7 +7,7 @@
 <meta name="description" content="Radar personnel d'achat-revente EA Sports FC 27 Ultimate Team.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<title>FC27 Trading Radar — V1.1</title>
+<title>FC27 Trading Radar — V1.2</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#29384e;--txt:#edf3fb;--muted:#9aabc1;--green:#42d392;--yellow:#f4c95d;--red:#ff7777}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d31,var(--bg) 55%);color:var(--txt);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
@@ -27,8 +27,8 @@ button,.filebtn{border:0;border-radius:9px;padding:10px 13px;font-weight:700;fon
 </style>
 </head>
 <body><div class="wrap">
-<header class="top"><div class="brand"><div class="logo">27</div><div><h1>FC27 Trading Radar</h1><div class="sub">Assistant personnel d'achat-revente</div></div></div><div class="pill">PS5 · Moteur V1.1</div></header>
-<section class="hero"><h2>Chaque crédit doit travailler pour ton équipe.</h2><p>Compare le prix le plus bas du marché, ton prix d'achat et ta revente réaliste. Le radar calcule la taxe EA de 5 %, le bénéfice potentiel et un signal prudent. Les prix doivent être relevés sur PS5 : aucune donnée de marché en direct n'est simulée.</p></section>
+<header class="top"><div class="brand"><div class="logo">27</div><div><h1>FC27 Trading Radar</h1><div class="sub">Assistant personnel d'achat-revente</div></div></div><div class="pill">PS5 · Moteur V1.2</div></header>
+<section class="hero"><h2>Chaque crédit doit travailler pour ton équipe.</h2><p>Compare le prix le plus bas du marché, ton prix d'achat et ta revente réaliste. Le radar calcule la taxe EA de 5 %, un objectif de bénéfice adaptatif selon la catégorie et le prix, puis un signal prudent. Les prix doivent être relevés sur PS5 : aucune donnée de marché en direct n'est simulée.</p></section>
 <section class="stats">
 <div class="stat"><small>Capital disponible</small><strong id="capitalStat">406 000</strong></div>
 <div class="stat"><small>Cartes suivies</small><strong id="countStat">0</strong></div>
@@ -53,27 +53,29 @@ button,.filebtn{border:0;border-radius:9px;padding:10px 13px;font-weight:700;fon
 <div class="hint">Conseil : le prix de revente doit être réaliste, pas le prix le plus haut affiché. Saisis le prix auquel les cartes se vendent réellement sur le marché PS5.</div></section>
 <section class="panel"><h3>Paramètres de ta stratégie</h3><div class="fields">
 <div class="field full"><label for="capital">Capital disponible (crédits)</label><input id="capital" type="number" min="0" step="1" value="406000"></div>
-<div><label for="profitMin">Bénéfice net minimum visé</label><input id="profitMin" type="number" min="0" step="1" value="1500"></div>
+<div class="field full"><label>Objectif de bénéfice adaptatif</label><div class="hint" style="margin:0">Le radar adapte automatiquement le minimum selon la catégorie et le prix : Or 300 crédits / 3 %, TOTW 750 / 3 %, Promo 1 500 / 3 %, Héros-Icône 2 000 / 2,5 %, Évolution 1 000 / 4 %.</div></div>
 <div><label for="risk">Marge de sécurité sur la revente</label><select id="risk"><option value="0.08">Prudent · 8 %</option><option value="0.05" selected>Équilibré · 5 %</option><option value="0.03">Dynamique · 3 %</option></select></div>
 </div><div class="actions"><button id="saveSettings" type="button">Enregistrer les paramètres</button></div>
 <div class="notice"><b>Lecture des feux :</b> vert = marge suffisante et données cohérentes ; orange = à surveiller ou données incomplètes ; rouge = prix trop élevé, perte potentielle ou baisse marquée. Ce sont des alertes calculées, pas une garantie de vente.</div>
 <h3 style="margin-top:20px">Importer / exporter les données</h3><div class="actions"><label class="filebtn secondary" for="csvFile">⇧ Importer CSV</label><input id="csvFile" type="file" accept=".csv,text/csv" hidden><button id="exportCsv" class="secondary" type="button">⇩ Exporter CSV</button><button id="templateCsv" class="secondary" type="button">Modèle CSV</button></div>
 <div class="hint">Colonnes : name, version, category, platform, low_price, buy_price, sell_price, price_6h, price_24h, price_7d, source, updated_at, sales_volume. L'ancien format est aussi importable.</div></section></div>
 <section class="panel" style="margin-top:13px"><h3>Radar des cartes</h3><div class="toolbar"><input id="search" placeholder="Rechercher une carte…"><select id="filterCategory"><option value="">Toutes les catégories</option><option>Or</option><option>Argent</option><option>Bronze</option><option>TOTW</option><option>Spéciale / promo</option><option>Héros</option><option>Icône</option><option>Évolution</option><option>Autre</option></select><select id="filterSignal"><option value="">Tous les signaux</option><option value="ACHETER">Acheter</option><option value="SURVEILLER">Surveiller</option><option value="ÉVITER">Éviter</option></select></div>
-<div class="tablewrap"><table><thead><tr><th>Carte</th><th>Catégorie</th><th>Bas PS5</th><th>Achat prévu</th><th>Revente</th><th>Achat max conseillé</th><th>Bénéfice net estimé</th><th>Variation 24 h</th><th>Signal</th><th>Source / date</th><th></th></tr></thead><tbody id="cardsBody"></tbody></table><div id="empty" class="empty">Aucune carte enregistrée.<br>Ajoute une carte pour lancer ta première analyse.</div></div></section>
-<div class="footer">V1.1 · Données stockées dans ce navigateur sur cet appareil. Pas encore de synchronisation ni de cotations automatiques.</div>
+<div class="tablewrap"><table><thead><tr><th>Carte</th><th>Catégorie</th><th>Bas PS5</th><th>Achat prévu</th><th>Revente</th><th>Achat max conseillé</th><th>Bénéfice net estimé</th><th>Objectif net</th><th>Variation 24 h</th><th>Signal</th><th>Source / date</th><th></th></tr></thead><tbody id="cardsBody"></tbody></table><div id="empty" class="empty">Aucune carte enregistrée.<br>Ajoute une carte pour lancer ta première analyse.</div></div></section>
+<div class="footer">V1.2 · Objectifs adaptatifs par catégorie · Données stockées dans ce navigateur sur cet appareil. Pas encore de synchronisation ni de cotations automatiques.</div>
 </div>
 <script>
 const $=id=>document.getElementById(id),KEY='fc27_trading_radar_v1';
-let db={cards:[],settings:{capital:406000,profitMin:1500,risk:.05}};
+let db={cards:[],settings:{capital:406000,risk:.05}};
+const targets={'Or':{min:300,roi:.03},'Argent':{min:250,roi:.025},'Bronze':{min:250,roi:.025},'TOTW':{min:750,roi:.03},'Spéciale / promo':{min:1500,roi:.03},'Héros':{min:2000,roi:.025},'Icône':{min:2000,roi:.025},'Évolution':{min:1000,roi:.04},'Autre':{min:500,roi:.03}};
+function targetFor(category,sell){const t=targets[category]||targets['Autre'];return Math.max(t.min,(sell||0)*t.roi)}
 function num(v){if(v===undefined||v===null||v==='')return null;const n=Number(String(v).replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)&&n>=0?n:null}
 function fmt(v){return v===null||v===undefined?'—':Math.round(v).toLocaleString('fr-FR')}
 function pct(now,old){return now!==null&&old!==null&&old>0?(now-old)/old*100:null}
 function migrate(c){return {...c,low_price:num(c.low_price??c.price),buy_price:num(c.buy_price),sell_price:num(c.sell_price??c.price),price_6h:num(c.price_6h),price_24h:num(c.price_24h),price_7d:num(c.price_7d)}}
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.cards)){db={...db,...x,settings:{...db.settings,...x.settings}};db.cards=db.cards.map(migrate)}}catch(e){}$('capital').value=db.settings.capital;$('profitMin').value=db.settings.profitMin;$('risk').value=String(db.settings.risk)}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.cards)){db={...db,...x,settings:{...db.settings,...x.settings}};db.cards=db.cards.map(migrate)}}catch(e){}$('capital').value=db.settings.capital;$('risk').value=String(db.settings.risk)}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function calc(c){
- const buy=num(c.buy_price),sell=num(c.sell_price),low=num(c.low_price),p24=num(c.price_24h),margin=Number(db.settings.risk)||.05,min=Number(db.settings.profitMin)||0,capital=Number(db.settings.capital)||0;
+ const buy=num(c.buy_price),sell=num(c.sell_price),low=num(c.low_price),p24=num(c.price_24h),margin=Number(db.settings.risk)||.05,capital=Number(db.settings.capital)||0,min=sell===null?0:targetFor(c.category,sell);
  if(sell===null||sell<=0)return {maxBuy:null,profit:null,signal:'SURVEILLER',change:null};
  const safeSell=sell*(1-margin),maxBuy=Math.max(0,safeSell*.95-min),profit=buy===null?null:sell*.95-buy,change=pct(low,p24);
  let signal='SURVEILLER';
@@ -81,7 +83,7 @@ function calc(c){
    if(buy>capital||buy>maxBuy||(change!==null&&change<=-12)||profit<0)signal='ÉVITER';
    else if(buy>0&&profit>=min&&buy<=maxBuy&&(low===null||buy<=low)&&!(change!==null&&change<-5))signal='ACHETER';
  }
- return {maxBuy,profit,change,signal};
+ return {maxBuy,profit,change,signal,minProfit:min,roi:targets[c.category]?.roi??targets['Autre'].roi};
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function render(){
@@ -89,14 +91,14 @@ function render(){
  const rows=db.cards.filter(c=>`${c.name} ${c.version||''}`.toLowerCase().includes(q)&&(!cat||c.category===cat)).map(c=>({...c,a:calc(c)})).filter(c=>!sig||c.a.signal===sig).sort((a,b)=>(b.a.profit??-Infinity)-(a.a.profit??-Infinity));
  body.innerHTML='';$('empty').style.display=rows.length?'none':'block';
  for(const c of rows){const a=c.a,tr=document.createElement('tr'),cls=a.signal==='ACHETER'?'buy':a.signal==='ÉVITER'?'avoid':'watch',d=a.change===null?'—':`${a.change>0?'+':''}${a.change.toFixed(1)} %`,when=c.updated_at?new Date(c.updated_at).toLocaleString('fr-FR'):'—';
- const vals=[`<strong>${esc(c.name)}</strong>${c.version?`<br><span class="muted">${esc(c.version)}</span>`:''}`,esc(c.category||'—'),fmt(num(c.low_price)),fmt(num(c.buy_price)),fmt(num(c.sell_price)),fmt(a.maxBuy),fmt(a.profit),d,`<span class="signal ${cls}">${a.signal}</span>`,`${esc(c.source||'—')}<br><span class="muted">${esc(when)}</span>`];
+ const vals=[`<strong>${esc(c.name)}</strong>${c.version?`<br><span class="muted">${esc(c.version)}</span>`:''}`,esc(c.category||'—'),fmt(num(c.low_price)),fmt(num(c.buy_price)),fmt(num(c.sell_price)),fmt(a.maxBuy),fmt(a.profit),`${fmt(a.minProfit)} (${(a.roi*100).toFixed(1)} %)`,d,`<span class="signal ${cls}">${a.signal}</span>`,`${esc(c.source||'—')}<br><span class="muted">${esc(when)}</span>`];
  vals.forEach(v=>{const td=document.createElement('td');td.innerHTML=v;tr.appendChild(td)});
  const td=document.createElement('td'),btn=document.createElement('button');btn.className='danger';btn.textContent='Supprimer';btn.onclick=()=>{db.cards=db.cards.filter(x=>x.id!==c.id);save()};td.appendChild(btn);tr.appendChild(td);body.appendChild(tr)}
  $('capitalStat').textContent=fmt(db.settings.capital);$('countStat').textContent=db.cards.length.toLocaleString('fr-FR');$('buyStat').textContent=db.cards.filter(c=>calc(c).signal==='ACHETER').length.toLocaleString('fr-FR');
  const latest=db.cards.map(c=>c.updated_at).filter(Boolean).sort().at(-1);$('updatedStat').textContent=latest?new Date(latest).toLocaleDateString('fr-FR'):'—';
 }
 $('cardForm').addEventListener('submit',e=>{e.preventDefault();const stamp=$('stamp').value?new Date($('stamp').value).toISOString():new Date().toISOString();db.cards.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name:$('name').value.trim(),version:$('version').value.trim(),category:$('category').value,platform:'PS5',low_price:num($('low').value),buy_price:num($('buy').value),sell_price:num($('sell').value),price_6h:num($('price6').value),price_24h:num($('price24').value),price_7d:num($('price7').value),sales_volume:num($('volume').value),source:$('source').value.trim(),updated_at:stamp});save();e.target.reset();$('source').value='Marché PS5'});
-$('saveSettings').onclick=()=>{db.settings={capital:num($('capital').value)??0,profitMin:num($('profitMin').value)??0,risk:Number($('risk').value)};save()};
+$('saveSettings').onclick=()=>{db.settings={capital:num($('capital').value)??0,risk:Number($('risk').value)};save()};
 ['search','filterCategory','filterSignal'].forEach(id=>$(id).addEventListener('input',render));
 function parseCSV(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());if(!lines.length)return[];const sep=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';const line=s=>{let a=[],v='',q=false;for(let i=0;i<s.length;i++){let ch=s[i];if(ch==='"'&&s[i+1]==='"'){v+='"';i++}else if(ch==='"')q=!q;else if(ch===sep&&!q){a.push(v);v=''}else v+=ch}a.push(v);return a};const h=line(lines.shift()).map(x=>x.trim());return lines.map(s=>{const v=line(s),o={};h.forEach((k,i)=>o[k]=(v[i]||'').trim());return o}).filter(o=>o.name&&(num(o.sell_price??o.price)!==null))}
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const rows=parseCSV(await f.text());rows.forEach(c=>db.cards.push(migrate({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:c.name,version:c.version||'',category:c.category||'Autre',platform:'PS5',low_price:c.low_price??c.price,buy_price:c.buy_price,sell_price:c.sell_price??c.price,price_6h:c.price_6h,price_24h:c.price_24h,price_7d:c.price_7d,source:c.source||'Import CSV',updated_at:c.updated_at||new Date().toISOString(),sales_volume:c.sales_volume})));save();alert(`${rows.length} observation(s) importée(s).`)}catch(err){alert('Import impossible : vérifie le format CSV.')}e.target.value=''};
