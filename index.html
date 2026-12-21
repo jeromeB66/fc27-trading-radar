@@ -143,11 +143,69 @@ function render(){
  const td=document.createElement('td'),btn=document.createElement('button');btn.className='danger';btn.textContent='Supprimer';btn.onclick=()=>{db.cards=db.cards.filter(x=>x.id!==c.id);save()};td.appendChild(btn);tr.appendChild(td);body.appendChild(tr)}
  $('capitalStat').textContent=fmt(db.settings.capital);$('countStat').textContent=db.cards.length.toLocaleString('fr-FR');$('buyStat').textContent=db.cards.filter(c=>calc(c).signal==='ACHETER').length.toLocaleString('fr-FR');
  const latest=db.cards.map(c=>c.updated_at).filter(Boolean).sort().at(-1);$('updatedStat').textContent=latest?new Date(latest).toLocaleDateString('fr-FR'):'—';
-}
+const oppBody=$('opportunitiesBody');
+
+ const oppCards=db.cards
+
+  .filter(c=>(num(c.sell_price)??num(c.low_price))>0)
+
+  .map(c=>{
+
+   const price=num(c.sell_price)??num(c.low_price);
+
+   const resale=Math.floor(price*(1-db.settings.risk));
+
+   const maxBuy=Math.floor(resale*0.95-db.settings.profitMin);
+
+   return {...c,price,resale,maxBuy,profit:Math.floor(resale*0.95-maxBuy)};
+
+  })
+
+  .filter(c=>c.maxBuy>0)
+
+  .sort((a,b)=>b.maxBuy-a.maxBuy)
+
+  .slice(0,10);
+
+ oppBody.innerHTML='';
+
+ $('opportunitiesEmpty').style.display=oppCards.length?'none':'block';
+
+ for(const c of oppCards){
+
+  const tr=document.createElement('tr');
+
+  const vals=[
+
+   `<strong>${esc(c.name)}</strong>`,
+
+   fmt(c.price),
+
+   fmt(c.resale),
+
+   fmt(c.maxBuy),
+
+   fmt(c.profit)
+
+  ];
+
+  vals.forEach(v=>{
+
+   const td=document.createElement('td');
+
+   td.innerHTML=v;
+
+   tr.appendChild(td);
+
+  });
+
+  oppBody.appendChild(tr);
+
+ }}
 $('cardForm').addEventListener('submit',e=>{e.preventDefault();const stamp=$('stamp').value?new Date($('stamp').value).toISOString():new Date().toISOString();db.cards.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name:$('name').value.trim(),version:$('version').value.trim(),category:$('category').value,platform:'PS5',low_price:num($('low').value),buy_price:num($('buy').value),sell_price:num($('sell').value),price_6h:num($('price6').value),price_24h:num($('price24').value),price_7d:num($('price7').value),sales_volume:num($('volume').value),source:$('source').value.trim(),updated_at:stamp});save();e.target.reset();$('source').value='Marché PS5'});
 $('saveSettings').onclick=()=>{db.settings={capital:num($('capital').value)??0,profitMin:num($('profitMin').value)??0,risk:Number($('risk').value)};save()};
 ['search','filterCategory','filterSignal'].forEach(id=>$(id).addEventListener('input',render));
-function parseCSV(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());if(!lines.length)return[];const sep=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';const line=s=>{let a=[],v='',q=false;for(let i=0;i<s.length;i++){let ch=s[i];if(ch==='"'&&s[i+1]==='"'){v+='"';i++}else if(ch==='"')q=!q;else if(ch===sep&&!q){a.push(v);v=''}else v+=ch}a.push(v);return a};const h=line(lines.shift()).map(x=>x.trim());return lines.map(s=>{const v=line(s),o={};h.forEach((k,i)=>o[k]=(v[i]||'').trim());return o}).filter(o=>o.name&&(num(o.sell_price??o.price)!==null))}
+function parseCSV(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());if(!lines.length)return[];const sep=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';const line=s=>{let a=[],v='',q=false;for(let i=0;i<s.length;i++){let ch=s[i];if(ch==='"'&&s[i+1]==='"'){v+='"';i++}else if(ch==='"')q=!q;else if(ch===sep&&!q){a.push(v);v=''}else v+=ch}a.push(v);return a};const h=line(lines.shift()).map(x=>x.trim());return lines.map(s=>{const v=line(s),o={};h.forEach((k,i)=>o[k]=(v[i]||'').trim());return o}).filter(o=>o.name&&(num(o.sell_price??o.price)!==null))}u
 $('csvFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const rows=parseCSV(await f.text());rows.forEach(c=>db.cards.push(migrate({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:c.name,version:c.version||'',category:c.category||'Autre',platform:'PS5',low_price:c.low_price??c.price,buy_price:c.buy_price,sell_price:c.sell_price??c.price,price_6h:c.price_6h,price_24h:c.price_24h,price_7d:c.price_7d,source:c.source||'Import CSV',updated_at:c.updated_at||new Date().toISOString(),sales_volume:c.sales_volume})));save();alert(`${rows.length} observation(s) importée(s).`)}catch(err){alert('Import impossible : vérifie le format CSV.')}e.target.value=''};
 function download(name,content){const blob=new Blob(['\uFEFF'+content],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 const headers=['name','version','category','platform','low_price','buy_price','sell_price','price_6h','price_24h','price_7d','source','updated_at','sales_volume'],cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
