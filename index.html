@@ -70,7 +70,43 @@ button,.filebtn{border:0;border-radius:9px;padding:10px 13px;font-weight:700;fon
 <div class="notice"><b>Lecture des feux :</b> vert = marge suffisante et données cohérentes ; orange = à surveiller ou données incomplètes ; rouge = prix trop élevé, perte potentielle ou baisse marquée. Ce sont des alertes calculées, pas une garantie de vente.</div>
 <h3 style="margin-top:20px">Importer / exporter les données</h3><div class="actions"><label class="filebtn secondary" for="csvFile">⇧ Importer CSV</label><input id="csvFile" type="file" accept=".csv,text/csv" hidden><button id="exportCsv" class="secondary" type="button">⇩ Exporter CSV</button><button id="templateCsv" class="secondary" type="button">Modèle CSV</button></div>
 <div class="hint">Colonnes : name, version, category, platform, low_price, buy_price, sell_price, price_6h, price_24h, price_7d, source, updated_at, sales_volume. L'ancien format est aussi importable.</div></section></div>
-<section class="panel" style="margin-top:13px"><h3>Radar des cartes</h3><div class="toolbar"><input id="search" placeholder="Rechercher une carte…"><select id="filterCategory"><option value="">Toutes les catégories</option><option>Or</option><option>Argent</option><option>Bronze</option><option>TOTW</option><option>Spéciale / promo</option><option>Héros</option><option>Icône</option><option>Évolution</option><option>Autre</option></select><select id="filterSignal"><option value="">Tous les signaux</option><option value="ACHETER">Acheter</option><option value="SURVEILLER">Surveiller</option><option value="ÉVITER">Éviter</option></select></div>
+<section class="panel" style="margin-top:13px">
+
+  <h3>Top 10 – Cartes à surveiller</h3>
+
+  <p class="muted">Prix de référence PS5 et seuils d'achat conseillés. À confirmer sur le marché en jeu.</p>
+
+  <div class="tablewrap">
+
+    <table>
+
+      <thead>
+
+        <tr>
+
+          <th>Carte</th>
+
+          <th>Prix PS5</th>
+
+          <th>Revente cible</th>
+
+          <th>Achat maximum</th>
+
+          <th>Bénéfice net estimé</th>
+
+        </tr>
+
+      </thead>
+
+      <tbody id="opportunitiesBody"></tbody>
+
+    </table>
+
+    <div id="opportunitiesEmpty" class="empty">En attente des données du marché.</div>
+
+  </div>
+
+</section><section class="panel" style="margin-top:13px"><h3>Radar des cartes</h3><div class="toolbar"><input id="search" placeholder="Rechercher une carte…"><select id="filterCategory"><option value="">Toutes les catégories</option><option>Or</option><option>Argent</option><option>Bronze</option><option>TOTW</option><option>Spéciale / promo</option><option>Héros</option><option>Icône</option><option>Évolution</option><option>Autre</option></select><select id="filterSignal"><option value="">Tous les signaux</option><option value="ACHETER">Acheter</option><option value="SURVEILLER">Surveiller</option><option value="ÉVITER">Éviter</option></select></div>
 <div class="tablewrap"><table><thead><tr><th>Carte</th><th>Catégorie</th><th>Bas PS5</th><th>Achat prévu</th><th>Revente</th><th>Achat max conseillé</th><th>Bénéfice net estimé</th><th>Variation 24 h</th><th>Signal</th><th>Source / date</th><th></th></tr></thead><tbody id="cardsBody"></tbody></table><div id="empty" class="empty">Aucune carte enregistrée.<br>Ajoute une carte pour lancer ta première analyse.</div></div></section>
 <div class="footer">V1.3 bêta · Le flux externe est expérimental, limité et non garanti. Les données locales restent stockées dans ce navigateur.</div>
 </div>
