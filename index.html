@@ -149,10 +149,6 @@ $('marketStatus').textContent=`Connexion réussie : ${items.length.toLocaleStrin
 };
 $('marketSearch').addEventListener('input',renderMarket);$('marketCategory').addEventListener('change',renderMarket);
 $
- }catch(err){$('marketStatus').textContent=`Échec du test : ${err.message||'connexion impossible'}. Aucune donnée n’a été ajoutée au radar.`}
- finally{btn.disabled=false}
-};
-$('marketSearch').addEventListener('input',renderMarket);$('marketCategory').addEventListener('change',renderMarket);
 $('importMarket').onclick=()=>{
  if(!marketCards.length)return;
  let added=0,updated=0;const now=new Date().toISOString();
