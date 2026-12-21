@@ -78,7 +78,7 @@ button,.filebtn{border:0;border-radius:9px;padding:10px 13px;font-weight:700;fon
 const $=id=>document.getElementById(id),KEY='fc27_trading_radar_v1';
 let db={cards:[],settings:{capital:406000,profitMin:1500,risk:.05},marketFeedUpdated:null};
 let marketCards=[];
-const MARKET_URL="https://fc27-trading-api.jeromeblay.workers.dev/prices?dataset=player-prices-ps5";
+const MARKET_URL="https://fc27-trading-api.jeromeblay.workers.dev/prices?dataset=player-prices-ps5&test=200";
 function num(v){if(v===undefined||v===null||v==='')return null;const n=Number(String(v).replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)&&n>=0?n:null}
 function fmt(v){return v===null||v===undefined?'—':Math.round(v).toLocaleString('fr-FR')}
 function pct(now,old){return now!==null&&old!==null&&old>0?(now-old)/old*100:null}
