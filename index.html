@@ -142,7 +142,12 @@ $('testMarket').onclick=async()=>{
   marketCards=items;db.marketFeedUpdated=payload.updated||null;$('marketResults').style.display='block';$('importMarket').disabled=false;renderMarket();
   let stamp='date de mise à jour non fournie',ageText='';
   if(payload.updated){const d=new Date(payload.updated);if(!Number.isNaN(d.getTime())){stamp=d.toLocaleString('fr-FR');const age=(Date.now()-d.getTime())/3600000;if(age>24)ageText=' ATTENTION : flux datant de plus de 24 h.';else if(age>6)ageText=' Attention : flux datant de plus de 6 h.'}}
-  $('marketStatus').textContent=`Connexion réussie : ${items.length.toLocaleString('fr-FR')} cartes reçues. Dernière mise à jour annoncée : ${stamp}.${ageText} Couverture partielle : maximum annoncé de 100 cartes par catégorie. Ce n’est pas encore le catalogue complet.`;
+ $('marketStatus').textContent=`Connexion réussie : ${items.length.toLocaleString('fr-FR')} cartes reçues. ${meta.matched??'—'} cartes avec prix sur ${meta.candidates??'—'} candidates. Dernière mise à jour : ${stamp}.${ageText} Catalogue encore partiel.`;
+ }catch(err){$('marketStatus').textContent=`Échec du test : ${err.message||'connexion impossible'}. Aucune donnée n’a été ajoutée au radar.`}
+ finally{btn.disabled=false}
+};
+$('marketSearch').addEventListener('input',renderMarket);$('marketCategory').addEventListener('change',renderMarket);
+$
  }catch(err){$('marketStatus').textContent=`Échec du test : ${err.message||'connexion impossible'}. Aucune donnée n’a été ajoutée au radar.`}
  finally{btn.disabled=false}
 };
