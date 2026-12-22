@@ -50,13 +50,33 @@ function round(value, digits = 2) {
 
 }
 
+
+
 function analyse(history) {
 
-  const values = history
+  const rows = Array.isArray(history)
 
-    .map(item => num(item.price))
+    ? [...history].sort((a, b) =>
 
-    .filter(value => value !== null && value > 0);
+        Date.parse(a.captured_at || 0) - Date.parse(b.captured_at || 0)
+
+      )
+
+    : [];
+
+  const valid = rows
+
+    .map(item => ({
+
+      price: num(item.price),
+
+      time: Date.parse(item.captured_at)
+
+    }))
+
+    .filter(item => item.price !== null && item.price > 0);
+
+  const values = valid.map(item => item.price);
 
   if (!values.length) {
 
@@ -76,61 +96,113 @@ function analyse(history) {
 
   const currentPrice = values[values.length - 1];
 
-  const averagePrice = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const averagePrice =
 
-  const variation = values[0] > 0 ? (currentPrice / values[0] - 1) * 100 : 0;
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  const variation = values[0] > 0
+
+    ? (currentPrice / values[0] - 1) * 100
+
+    : 0;
 
   const recentStart = values[Math.max(0, values.length - 4)];
 
-  const mediumVariation = recentStart > 0 ? (currentPrice / recentStart - 1) * 100 : 0;
+  const mediumVariation = recentStart > 0
+
+    ? (currentPrice / recentStart - 1) * 100
+
+    : 0;
 
   const returns = [];
 
+  let movements = 0;
+
   for (let i = 1; i < values.length; i++) {
 
-    if (values[i - 1] > 0) returns.push((values[i] / values[i - 1] - 1) * 100);
+    if (values[i - 1] > 0) {
+
+      const change =
+
+        (values[i] / values[i - 1] - 1) * 100;
+
+      returns.push(change);
+
+      if (Math.abs(change) >= 0.1) movements++;
+
+    }
 
   }
 
   const volatility = returns.length
 
-    ? Math.sqrt(returns.reduce((sum, value) => sum + value * value, 0) / returns.length)
+    ? Math.sqrt(
+
+        returns.reduce((sum, value) => sum + value * value, 0)
+
+        / returns.length
+
+      )
 
     : 0;
 
-  const firstTime = Date.parse(history[0].captured_at);
+  const times = valid
 
-  const lastTime = Date.parse(history[history.length - 1].captured_at);
+    .map(item => item.time)
 
-  const spanHours = Number.isFinite(firstTime) && Number.isFinite(lastTime)
+    .filter(time => Number.isFinite(time));
 
-    ? Math.max(0, (lastTime - firstTime) / 3600000)
+  const spanHours = times.length >= 2
+
+    ? Math.max(0, (Math.max(...times) - Math.min(...times)) / 3600000)
 
     : 0;
 
-  const confidence = Math.round(Math.min(
+  const movementRatio = returns.length
 
-    100,
+    ? movements / returns.length
 
-    (values.length / 12) * 55 + Math.min(spanHours / 24, 1) * 45
+    : 0;
+
+  const sampleQuality = Math.min(values.length / 24, 1) * 35;
+
+  const timeQuality = Math.min(spanHours / 48, 1) * 35;
+
+  const movementQuality = movementRatio * 30;
+
+  const confidence = Math.round(clamp(
+
+    sampleQuality + timeQuality + movementQuality,
+
+    0, 100
 
   ));
 
-  const gap = averagePrice > 0 ? ((averagePrice - currentPrice) / averagePrice) * 100 : 0;
+  const gap = averagePrice > 0
 
-  const momentum = clamp(50 + mediumVariation * 2.2, 0, 100);
+    ? ((averagePrice - currentPrice) / averagePrice) * 100
+
+    : 0;
+
+  const positiveMomentum = clamp(mediumVariation, 0, 15);
+
+  const discount = clamp(gap, 0, 20);
 
   const stability = clamp(100 - volatility * 5, 0, 100);
 
   const tradingScore = Math.round(clamp(
 
-    momentum * 0.30 +
+    15 +
 
-    clamp(50 + gap * 2, 0, 100) * 0.25 +
+    positiveMomentum * 2.2 +
 
-    stability * 0.25 +
+    discount * 1.5 +
 
-    confidence * 0.20,
+    movementRatio * 20 +
+
+    stability * 0.10 +
+
+    confidence * 0.10,
 
     0, 100
 
@@ -138,19 +210,31 @@ function analyse(history) {
 
   const investmentScore = Math.round(clamp(
 
-    clamp(50 + variation * 1.5, 0, 100) * 0.30 +
+    15 +
 
-    clamp(50 + gap, 0, 100) * 0.20 +
+    clamp(variation, 0, 30) * 1.2 +
 
-    momentum * 0.25 +
+    discount * 1.2 +
 
-    stability * 0.15 +
+    positiveMomentum * 1.2 +
+
+    stability * 0.10 +
 
     confidence * 0.10,
 
     0, 100
 
   ));
+
+  const hasEnoughData = values.length >= 5 && spanHours >= 4;
+
+  const hasSignal =
+
+    movementRatio >= 0.15 ||
+
+    Math.abs(variation) >= 1 ||
+
+    Math.abs(mediumVariation) >= 0.5;
 
   return {
 
@@ -166,18 +250,29 @@ function analyse(history) {
 
     volatility: round(volatility),
 
-    tradingScore: confidence < 25 ? null : tradingScore,
+    tradingScore: confidence < 25 || !hasEnoughData
 
-    investmentScore: confidence < 25 ? null : investmentScore,
+      ? null
+
+      : tradingScore,
+
+    investmentScore: confidence < 25 || !hasEnoughData
+
+      ? null
+
+      : investmentScore,
 
     confidence,
 
-    status: confidence < 60 ? "provisional" : "usable"
+    status: !hasEnoughData || confidence < 60 || !hasSignal
+
+      ? "provisional"
+
+      : "usable"
 
   };
 
 }
-
 async function collectMarket(env) {
 
   if (!env.DB) throw new Error("Binding D1 DB absent.");
