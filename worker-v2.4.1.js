@@ -349,26 +349,27 @@ function analyse(history) {
 
   ));
 
-  const investmentScore = Math.round(clamp(
+const investmentScore = Math.round(clamp(
 
-    15 +
+    20 +
 
-    clamp(variation, 0, 30) * 1.2 +
+    discount * 2.0 +
 
-    discount * 1.2 +
+    positiveMomentum * 0.4 +
 
-    positiveMomentum * 1.2 +
+    stability * 0.20 +
 
-    stability * 0.10 +
+    confidence * 0.10 -
 
-    confidence * 0.10,
+    Math.max(variation, 0) * 0.8 -
+
+    volatility * 0.5,
 
     0,
 
     100
 
   ));
-
   const hasEnoughData = values.length >= 5 && spanHours >= 4;
 
   const hasSignal =
