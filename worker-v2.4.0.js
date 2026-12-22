@@ -1,0 +1,988 @@
+/**
+
+ * FC27 MARKET RADAR V2.4.0 - reconstruction de travail
+
+ *
+
+ * Bindings Cloudflare requis :
+
+ *   DB      : D1 existante Fc27-market-radar-V2
+
+ *   OLD_API : Service Binding vers le Worker fc27-trading-api
+
+ *
+
+ * Le catalogue Crawlora reste géré par le Worker séparé
+
+ * fc27-crawlora-catalog. Ce fichier ne supprime aucune donnée.
+
+ *
+
+ * IMPORTANT : version reconstruite, à tester sur un Worker de test
+
+ * avant tout remplacement du Worker de production.
+
+ */
+
+const VERSION = "2.4.0";
+
+const PLATFORM = "PS5";
+
+function num(value, fallback = null) {
+
+  if (value === null || value === undefined || value === "") return fallback;
+
+  const n = Number(value);
+
+  return Number.isFinite(n) ? n : fallback;
+
+}
+
+function clamp(value, min, max) {
+
+  return Math.min(max, Math.max(min, value));
+
+}
+
+function round(value, digits = 2) {
+
+  return Number(Number(value || 0).toFixed(digits));
+
+}
+
+function analyse(history) {
+
+  const values = history
+
+    .map(item => num(item.price))
+
+    .filter(value => value !== null && value > 0);
+
+  if (!values.length) {
+
+    return {
+
+      observations: 0, currentPrice: null, averagePrice: null,
+
+      variation: null, mediumVariation: null, volatility: null,
+
+      tradingScore: null, investmentScore: null,
+
+      confidence: 0, status: "insufficient"
+
+    };
+
+  }
+
+  const currentPrice = values[values.length - 1];
+
+  const averagePrice = values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  const variation = values[0] > 0 ? (currentPrice / values[0] - 1) * 100 : 0;
+
+  const recentStart = values[Math.max(0, values.length - 4)];
+
+  const mediumVariation = recentStart > 0 ? (currentPrice / recentStart - 1) * 100 : 0;
+
+  const returns = [];
+
+  for (let i = 1; i < values.length; i++) {
+
+    if (values[i - 1] > 0) returns.push((values[i] / values[i - 1] - 1) * 100);
+
+  }
+
+  const volatility = returns.length
+
+    ? Math.sqrt(returns.reduce((sum, value) => sum + value * value, 0) / returns.length)
+
+    : 0;
+
+  const firstTime = Date.parse(history[0].captured_at);
+
+  const lastTime = Date.parse(history[history.length - 1].captured_at);
+
+  const spanHours = Number.isFinite(firstTime) && Number.isFinite(lastTime)
+
+    ? Math.max(0, (lastTime - firstTime) / 3600000)
+
+    : 0;
+
+  const confidence = Math.round(Math.min(
+
+    100,
+
+    (values.length / 12) * 55 + Math.min(spanHours / 24, 1) * 45
+
+  ));
+
+  const gap = averagePrice > 0 ? ((averagePrice - currentPrice) / averagePrice) * 100 : 0;
+
+  const momentum = clamp(50 + mediumVariation * 2.2, 0, 100);
+
+  const stability = clamp(100 - volatility * 5, 0, 100);
+
+  const tradingScore = Math.round(clamp(
+
+    momentum * 0.30 +
+
+    clamp(50 + gap * 2, 0, 100) * 0.25 +
+
+    stability * 0.25 +
+
+    confidence * 0.20,
+
+    0, 100
+
+  ));
+
+  const investmentScore = Math.round(clamp(
+
+    clamp(50 + variation * 1.5, 0, 100) * 0.30 +
+
+    clamp(50 + gap, 0, 100) * 0.20 +
+
+    momentum * 0.25 +
+
+    stability * 0.15 +
+
+    confidence * 0.10,
+
+    0, 100
+
+  ));
+
+  return {
+
+    observations: values.length,
+
+    currentPrice: Math.round(currentPrice),
+
+    averagePrice: Math.round(averagePrice),
+
+    variation: round(variation),
+
+    mediumVariation: round(mediumVariation),
+
+    volatility: round(volatility),
+
+    tradingScore: confidence < 25 ? null : tradingScore,
+
+    investmentScore: confidence < 25 ? null : investmentScore,
+
+    confidence,
+
+    status: confidence < 60 ? "provisional" : "usable"
+
+  };
+
+}
+
+async function collectMarket(env) {
+
+  if (!env.DB) throw new Error("Binding D1 DB absent.");
+
+  if (!env.OLD_API) throw new Error("Binding OLD_API absent.");
+
+  // Service Binding : URL interne utilisée uniquement pour router vers OLD_API.
+
+  const upstream = await env.OLD_API.fetch(
+
+    "https://fc27-trading-api.internal/prices?dataset=player-prices-ps5&test=200"
+
+  );
+
+  const raw = await upstream.text();
+
+  let payload;
+
+  try {
+
+    payload = JSON.parse(raw);
+
+  } catch {
+
+    throw new Error("Réponse de l'ancienne API non JSON.");
+
+  }
+
+  if (!upstream.ok || !payload || !payload.groups || typeof payload.groups !== "object") {
+
+    throw new Error("Ancienne API HTTP " + upstream.status + " ou format inattendu.");
+
+  }
+
+  const capturedAt = new Date().toISOString();
+
+  const uniqueCards = new Map();
+
+  for (const [groupName, groupCards] of Object.entries(payload.groups)) {
+
+    if (!Array.isArray(groupCards)) continue;
+
+    for (const card of groupCards) {
+
+      const id = card.eaId ?? card.id;
+
+      const price = num(card.price);
+
+      if (id === null || id === undefined || price === null || price <= 0) continue;
+
+      uniqueCards.set(String(id), {
+
+        id: String(id),
+
+        name: String(card.name || card.commonName || "Carte inconnue"),
+
+        rating: num(card.rating),
+
+        rarityId: num(card.rarityId),
+
+        rarityName: card.rarityName ? String(card.rarityName) : null,
+
+        groupName: String(card.group || groupName),
+
+        price: Math.round(price)
+
+      });
+
+    }
+
+  }
+
+  const cards = [...uniqueCards.values()];
+
+  const statements = [];
+
+  for (const card of cards) {
+
+    statements.push(
+
+      env.DB.prepare(`
+
+        INSERT INTO cards (
+
+          card_id, name, rating, card_type, platform,
+
+          rarity_id, rarity_name, source_group, last_seen_at
+
+        )
+
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+
+        ON CONFLICT(card_id) DO UPDATE SET
+
+          name = excluded.name,
+
+          rating = COALESCE(excluded.rating, cards.rating),
+
+          rarity_id = COALESCE(excluded.rarity_id, cards.rarity_id),
+
+          rarity_name = COALESCE(excluded.rarity_name, cards.rarity_name),
+
+          source_group = excluded.source_group,
+
+          last_seen_at = excluded.last_seen_at
+
+      `).bind(
+
+        card.id, card.name, card.rating, card.rarityName, PLATFORM,
+
+        card.rarityId, card.rarityName, card.groupName, capturedAt
+
+      )
+
+    );
+
+    statements.push(
+
+      env.DB.prepare(`
+
+        INSERT INTO price_snapshots (card_id, price, source, captured_at)
+
+        VALUES (?, ?, ?, ?)
+
+      `).bind(card.id, card.price, "FC27 Trading API V1", capturedAt)
+
+    );
+
+  }
+
+  // D1 batch : lots raisonnables pour éviter les limites de requêtes.
+
+  for (let i = 0; i < statements.length; i += 80) {
+
+    await env.DB.batch(statements.slice(i, i + 80));
+
+  }
+
+  await env.DB.prepare(`
+
+    INSERT INTO market_raw_snapshots (
+
+      source, platform, captured_at, http_status, card_count, payload, error
+
+    )
+
+    VALUES (?, ?, ?, ?, ?, ?, NULL)
+
+  `).bind(
+
+    "FC27 Trading API V1",
+
+    PLATFORM,
+
+    capturedAt,
+
+    upstream.status,
+
+    cards.length,
+
+    raw.slice(0, 1000000)
+
+  ).run();
+
+  return {
+
+    ok: true,
+
+    version: VERSION,
+
+    source: "FC27 Trading API V1",
+
+    status: upstream.status,
+
+    saved: true,
+
+    cardCount: cards.length,
+
+    priceSnapshots: cards.length,
+
+    capturedAt
+
+  };
+
+}
+async function getCards(url, env) {
+
+  const limit = clamp(Math.floor(num(url.searchParams.get("limit"), 100)), 1, 200);
+
+  const offset = Math.max(0, Math.floor(num(url.searchParams.get("offset"), 0)));
+
+  const search = (url.searchParams.get("search") || "").trim();
+
+  const type = (url.searchParams.get("type") || "").trim();
+
+  const position = (url.searchParams.get("position") || "").trim();
+
+  const league = (url.searchParams.get("league") || "").trim();
+
+  const nation = (url.searchParams.get("nation") || "").trim();
+
+  const minRating = num(url.searchParams.get("minRating"));
+
+  const maxRating = num(url.searchParams.get("maxRating"));
+
+  const minPrice = num(url.searchParams.get("minPrice"));
+
+  const maxPrice = num(url.searchParams.get("maxPrice"));
+
+  const conditions = [];
+
+  const params = [];
+
+  if (search) {
+
+    conditions.push("c.name LIKE ?");
+
+    params.push("%" + search + "%");
+
+  }
+
+  if (type) {
+
+    conditions.push("c.rarity_name LIKE ?");
+
+    params.push("%" + type + "%");
+
+  }
+
+  if (position) {
+
+    conditions.push("c.position LIKE ?");
+
+    params.push("%" + position + "%");
+
+  }
+
+  if (league) {
+
+    conditions.push("c.league LIKE ?");
+
+    params.push("%" + league + "%");
+
+  }
+
+  if (nation) {
+
+    conditions.push("c.nation LIKE ?");
+
+    params.push("%" + nation + "%");
+
+  }
+
+  if (minRating !== null) {
+
+    conditions.push("c.rating >= ?");
+
+    params.push(minRating);
+
+  }
+
+  if (maxRating !== null) {
+
+    conditions.push("c.rating <= ?");
+
+    params.push(maxRating);
+
+  }
+
+  let priceJoin = `
+
+    LEFT JOIN (
+
+      SELECT p.card_id, p.price, p.captured_at
+
+      FROM price_snapshots p
+
+      INNER JOIN (
+
+        SELECT card_id, MAX(id) AS latest_id
+
+        FROM price_snapshots
+
+        GROUP BY card_id
+
+      ) latest ON latest.latest_id = p.id
+
+    ) latest_price ON latest_price.card_id = c.card_id
+
+  `;
+
+  if (minPrice !== null) {
+
+    conditions.push("latest_price.price >= ?");
+
+    params.push(minPrice);
+
+  }
+
+  if (maxPrice !== null) {
+
+    conditions.push("latest_price.price <= ?");
+
+    params.push(maxPrice);
+
+  }
+
+  const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
+
+  const countResult = await env.DB.prepare(`
+
+    SELECT COUNT(*) AS total
+
+    FROM cards c
+
+    ${priceJoin}
+
+    ${where}
+
+  `).bind(...params).first();
+
+  const rows = await env.DB.prepare(`
+
+    SELECT
+
+      c.card_id, c.name, c.rating, c.card_type,
+
+      c.position, c.league, c.nation, c.platform,
+
+      c.rarity_id, c.rarity_name, c.source_group,
+
+      latest_price.price AS current_price,
+
+      latest_price.captured_at AS price_updated_at
+
+    FROM cards c
+
+    ${priceJoin}
+
+    ${where}
+
+    ORDER BY
+
+      CASE WHEN latest_price.price IS NULL THEN 1 ELSE 0 END,
+
+      c.rating DESC,
+
+      c.name ASC
+
+    LIMIT ? OFFSET ?
+
+  `).bind(...params, limit, offset).all();
+
+  return {
+
+    ok: true,
+
+    count: countResult.total,
+
+    limit,
+
+    offset,
+
+    cards: rows.results || []
+
+  };
+
+}
+
+async function getCard(url, env) {
+
+  const id = url.searchParams.get("id");
+
+  if (!id) {
+
+    return { ok: false, error: "Paramètre id manquant." };
+
+  }
+
+  const card = await env.DB.prepare(`
+
+    SELECT
+
+      c.*,
+
+      (
+
+        SELECT p.price
+
+        FROM price_snapshots p
+
+        WHERE p.card_id = c.card_id
+
+        ORDER BY p.id DESC
+
+        LIMIT 1
+
+      ) AS current_price
+
+    FROM cards c
+
+    WHERE c.card_id = ?
+
+  `).bind(String(id)).first();
+
+  if (!card) {
+
+    return { ok: false, error: "Carte introuvable." };
+
+  }
+
+  const historyResult = await env.DB.prepare(`
+
+    SELECT price, source, captured_at
+
+    FROM price_snapshots
+
+    WHERE card_id = ?
+
+    ORDER BY id ASC
+
+  `).bind(String(id)).all();
+
+  const history = historyResult.results || [];
+
+  const analysis = analyse(history);
+
+  return {
+
+    ok: true,
+
+    card,
+
+    analysis,
+
+    history
+
+  };
+
+}
+async function getRadar(url, env) {
+
+  const type = url.searchParams.get("type") || "trading";
+
+  if (!["trading", "investment"].includes(type)) {
+
+    return { ok: false, error: "Type invalide : trading ou investment." };
+
+  }
+
+  const result = await env.DB.prepare(`
+
+    SELECT
+
+      c.card_id,
+
+      c.name,
+
+      c.rating,
+
+      c.rarity_name,
+
+      c.position,
+
+      c.league,
+
+      c.nation,
+
+      COUNT(p.id) AS observations,
+
+      MIN(p.id) AS first_id,
+
+      MAX(p.id) AS last_id
+
+    FROM cards c
+
+    INNER JOIN price_snapshots p ON p.card_id = c.card_id
+
+    GROUP BY c.card_id
+
+    HAVING COUNT(p.id) >= 2
+
+  `).all();
+
+  const cards = [];
+
+  for (const row of result.results || []) {
+
+    const historyResult = await env.DB.prepare(`
+
+      SELECT price, captured_at
+
+      FROM price_snapshots
+
+      WHERE card_id = ?
+
+      ORDER BY id ASC
+
+    `).bind(row.card_id).all();
+
+    const analysis = analyse(historyResult.results || []);
+
+    const score = type === "trading"
+
+      ? analysis.tradingScore
+
+      : analysis.investmentScore;
+
+    if (score === null) continue;
+
+    cards.push({
+
+      card_id: row.card_id,
+
+      name: row.name,
+
+      rating: row.rating,
+
+      rarity_name: row.rarity_name,
+
+      position: row.position,
+
+      league: row.league,
+
+      nation: row.nation,
+
+      ...analysis,
+
+      score,
+
+      radarType: type
+
+    });
+
+  }
+
+  cards.sort((a, b) => b.score - a.score);
+
+  return {
+
+    ok: true,
+
+    type,
+
+    count: cards.length,
+
+    message: "Classement calculé à partir de l'historique disponible. Scores indicatifs.",
+
+    cards
+
+  };
+
+}
+
+async function getAnalytics(env) {
+
+  const totals = await env.DB.prepare(`
+
+    SELECT
+
+      (SELECT COUNT(*) FROM cards) AS totalCards,
+
+      (SELECT COUNT(*) FROM price_snapshots) AS totalPriceSnapshots,
+
+      (SELECT COUNT(DISTINCT card_id) FROM price_snapshots) AS cardsWithPrices,
+
+      (SELECT COUNT(*) FROM market_events) AS totalEvents,
+
+      (SELECT MAX(captured_at) FROM price_snapshots) AS lastPriceUpdate
+
+  `).first();
+
+  const sources = await env.DB.prepare(`
+
+    SELECT source_group, COUNT(*) AS count
+
+    FROM cards
+
+    GROUP BY source_group
+
+    ORDER BY count DESC
+
+  `).all();
+
+  return {
+
+    ok: true,
+
+    version: VERSION,
+
+    totals,
+
+    catalogueSources: sources.results || []
+
+  };
+
+}
+
+async function getEvents(env) {
+
+  const result = await env.DB.prepare(`
+
+    SELECT id, title, event_type, status, confidence,
+
+           source, event_date, notes, created_at
+
+    FROM market_events
+
+    ORDER BY
+
+      CASE WHEN event_date IS NULL THEN 1 ELSE 0 END,
+
+      event_date ASC,
+
+      id DESC
+
+    LIMIT 100
+
+  `).all();
+
+  return {
+
+    ok: true,
+
+    count: (result.results || []).length,
+
+    events: result.results || []
+
+  };
+
+}
+export default {
+
+  async fetch(request, env) {
+
+    const cors = {
+
+      "Access-Control-Allow-Origin": "*",
+
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+
+      "Access-Control-Allow-Headers": "Content-Type"
+
+    };
+
+    const json = (data, status = 200) =>
+
+      new Response(JSON.stringify(data), {
+
+        status,
+
+        headers: {
+
+          ...cors,
+
+          "Content-Type": "application/json; charset=utf-8"
+
+        }
+
+      });
+
+    if (request.method === "OPTIONS") {
+
+      return new Response(null, { headers: cors });
+
+    }
+
+    const url = new URL(request.url);
+
+    try {
+
+      if (!env.DB) throw new Error("Binding D1 DB absent.");
+
+      if (url.pathname === "/v2/health") {
+
+        const db = await env.DB.prepare(
+
+          "SELECT COUNT(*) AS total FROM cards"
+
+        ).first();
+
+        return json({
+
+          ok: true,
+
+          service: "FC27 Market Radar V2",
+
+          version: VERSION,
+
+          status: "online",
+
+          database: true,
+
+          cards: db.total,
+
+          oldApiBinding: Boolean(env.OLD_API),
+
+          history: "enabled",
+
+          routes: [
+
+            "/v2/health",
+
+            "/v2/collect",
+
+            "/v2/cards",
+
+            "/v2/card?id=231747",
+
+            "/v2/analytics",
+
+            "/v2/radar?type=trading",
+
+            "/v2/radar?type=investment",
+
+            "/v2/events"
+
+          ],
+
+          timestamp: new Date().toISOString()
+
+        });
+
+      }
+
+      if (url.pathname === "/v2/collect") {
+
+        const result = await collectMarket(env);
+
+        return json(result);
+
+      }
+
+      if (url.pathname === "/v2/cards") {
+
+        return json(await getCards(url, env));
+
+      }
+
+      if (url.pathname === "/v2/card") {
+
+        const result = await getCard(url, env);
+
+        return json(result, result.ok ? 200 : 400);
+
+      }
+
+      if (url.pathname === "/v2/analytics") {
+
+        return json(await getAnalytics(env));
+
+      }
+
+      if (url.pathname === "/v2/radar") {
+
+        const result = await getRadar(url, env);
+
+        return json(result, result.ok ? 200 : 400);
+
+      }
+
+      if (url.pathname === "/v2/events") {
+
+        return json(await getEvents(env));
+
+      }
+
+      return json({
+
+        ok: false,
+
+        error: "Route inconnue",
+
+        path: url.pathname
+
+      }, 404);
+
+    } catch (error) {
+
+      return json({
+
+        ok: false,
+
+        version: VERSION,
+
+        error: error.message
+
+      }, 500);
+
+    }
+
+  },
+
+  async scheduled(controller, env, ctx) {
+
+    ctx.waitUntil(
+
+      collectMarket(env).catch(error => {
+
+        console.error("FC27 Market Radar collection error:", error);
+
+      })
+
+    );
+
+  }
+
+};
