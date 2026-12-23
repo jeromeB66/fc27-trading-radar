@@ -444,7 +444,7 @@ async function collectMarket(env) {
 
   const upstream = await env.OLD_API.fetch(
 
-    "https://fc27-trading-api.internal/prices?dataset=player-prices-ps5&test=200"
+"https://fc27-trading-api.internal/prices?dataset=player-prices-ps5"
 
   );
 
