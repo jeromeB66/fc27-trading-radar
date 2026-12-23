@@ -362,6 +362,8 @@ const premium = clamp(-gap, 0, 20);
 
 const rebound = clamp(mediumVariation, 0, 5);
 
+const recentDrop = clamp(-mediumVariation, 0, 15);
+
 const investmentScore = Math.round(clamp(
 
   15 +
@@ -375,6 +377,8 @@ const investmentScore = Math.round(clamp(
   confidence * 0.10 -
 
   premium * 1.5 -
+
+  recentDrop * 2.5 -
 
   volatility * 0.5,
 
