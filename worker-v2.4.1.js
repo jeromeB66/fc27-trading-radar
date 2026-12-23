@@ -1117,6 +1117,114 @@ export default {
 
       if (!env.DB) throw new Error("Binding D1 DB absent.");
 
+
+      if (url.pathname === "/v2/futgg-test") {
+
+        const headers = {
+
+          "Accept": "application/json",
+
+          "Referer": "https://www.fut.gg/",
+
+          "User-Agent": "Mozilla/5.0"
+
+        };
+
+        const manifestResponse = await fetch(
+
+          "https://r2.fut.gg/27/manifest.json",
+
+          { headers }
+
+        );
+
+        if (!manifestResponse.ok) {
+
+          return json({
+
+            ok: false,
+
+            step: "manifest",
+
+            httpStatus: manifestResponse.status
+
+          });
+
+        }
+
+        const manifest = await manifestResponse.json();
+
+        const version = manifest._version;
+
+        const indexUrl =
+
+          `https://r2.fut.gg/27/player-prices-index.v${version}.${manifest["player-prices-index"]}.json`;
+
+        const pricesUrl =
+
+          `https://r2.fut.gg/27/player-prices-ps5-dyn.v${version}.${manifest["player-prices-ps5-dyn"]}.json`;
+
+        const [indexResponse, pricesResponse] = await Promise.all([
+
+          fetch(indexUrl, { headers }),
+
+          fetch(pricesUrl, { headers })
+
+        ]);
+
+        if (!indexResponse.ok || !pricesResponse.ok) {
+
+          return json({
+
+            ok: false,
+
+            step: "price_files",
+
+            indexStatus: indexResponse.status,
+
+            ps5Status: pricesResponse.status
+
+          });
+
+        }
+
+        const [index, prices] = await Promise.all([
+
+          indexResponse.json(),
+
+          pricesResponse.json()
+
+        ]);
+
+        const priceCount = Array.isArray(prices.p)
+
+          ? prices.p.filter(value => Number(value) > 0).length
+
+          : 0;
+
+        return json({
+
+          ok: true,
+
+          source: "FUT.GG",
+
+          version,
+
+          indexEntries: Array.isArray(index.d) ? index.d.length + 1 : 0,
+
+          ps5Entries: Array.isArray(prices.p) ? prices.p.length : 0,
+
+          pricedCards: priceCount,
+
+          aligned: Array.isArray(index.d) &&
+
+            Array.isArray(prices.p) &&
+
+            index.d.length + 1 === prices.p.length
+
+        });
+
+      }
       if (url.pathname === "/v2/health") {
 
         const db = await env.DB.prepare(
