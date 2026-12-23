@@ -329,7 +329,16 @@ function analyse(history) {
   const stability =
 
     clamp(100 - volatility * 5, 0, 100);
-    const tradingScore = Math.round(clamp(
+      const hasEnoughData = values.length >= 5 && spanHours >= 4;
+
+  const hasSignal =
+
+    movementRatio >= 0.15 ||
+
+    Math.abs(variation) >= 1 ||
+
+    Math.abs(mediumVariation) >= 0.5;
+  const tradingScore = Math.round(clamp(
 
     15 +
 
