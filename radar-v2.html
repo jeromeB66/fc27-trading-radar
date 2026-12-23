@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>FC27 Market Radar V2</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#29384e;--txt:#edf3fb;--muted:#9aabc1;--green:#42d392;--yellow:#f4c95d;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d31,var(--bg) 55%);color:var(--txt);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1180px;margin:auto;padding:20px 14px 48px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:24px;margin:0}h2{font-size:18px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:13px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:21px;margin-top:5px}
+button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px solid var(--line);border-radius:9px;padding:10px}button{cursor:pointer;background:#1d6b55;border:0;font-weight:650}button.secondary{background:#26364d}button:disabled{opacity:.5;cursor:wait}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.toolbar input{flex:1;min-width:190px}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{background:#26364d}.tabs button.active{background:#1d6b55}
+.status{padding:12px;border-radius:10px;background:#0b1525;border:1px solid var(--line);margin-top:12px}.ok{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:700px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--muted);font-weight:600}.score{font-weight:800}.score.high{color:var(--green)}.score.mid{color:var(--yellow)}.score.low{color:var(--muted)}
+.cardname{background:none;border:0;padding:0;text-align:left;color:var(--txt);font-weight:700}.cardname:hover{text-decoration:underline}.empty{padding:22px;text-align:center;color:var(--muted)}#detail{display:none}.pill{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:99px;font-size:12px;color:var(--muted)}
+@media(max-width:700px){main{padding:14px 10px 35px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:21px}.stat strong{font-size:18px}.panel{padding:13px}}
+</style></head>
+<body><main>
+<header class="top"><div><h1>FC27 Market Radar <span class="pill">V2.4.1</span></h1><div class="muted">Marché PS5 · analyse des prix et historique</div></div><button id="refresh">↻ Actualiser</button></header>
+<section class="stats">
+<div class="stat"><small>Cartes au catalogue</small><strong id="totalCards">—</strong></div>
+<div class="stat"><small>Cartes avec prix</small><strong id="pricedCards">—</strong></div>
+<div class="stat"><small>Relevés de prix</small><strong id="snapshots">—</strong></div>
+<div class="stat"><small>Dernière collecte</small><strong id="lastUpdate" style="font-size:14px">—</strong></div></section>
+<section class="panel"><h2>État des données</h2><div class="hint">Les scores servent à classer les cartes, pas à garantir un bénéfice. Vérifie toujours le prix et les ventes sur le marché PS5 avant d'acheter.</div><div id="status" class="status">Connexion au radar…</div></section>
+<section class="panel"><div class="top"><h2>Classement des opportunités</h2><div class="tabs"><button class="active" data-type="trading">Achat-revente</button><button data-type="investment">Investissement</button></div></div>
+<div class="toolbar"><input id="search" placeholder="Rechercher une carte…"><select id="minConfidence"><option value="0">Toutes confiances</option><option value="60">Confiance ≥ 60</option><option value="75">Confiance ≥ 75</option><option value="85">Confiance ≥ 85</option></select><select id="sort"><option value="score">Meilleur score</option><option value="confidence">Meilleure confiance</option><option value="priceAsc">Prix croissant</option><option value="priceDesc">Prix décroissant</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Carte</th><th>Note</th><th>Prix PS5</th><th>Moyenne</th><th>Évolution</th><th>Confiance</th><th>Score</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty" style="display:none">Aucune carte ne correspond aux filtres.</div></div></section>
+<section class="panel" id="detail"><div class="top"><h2 id="detailTitle">Détail de la carte</h2><button class="secondary" id="closeDetail">Fermer</button></div><div id="detailSummary" class="hint"></div><div class="tablewrap"><table><thead><tr><th>Date du relevé</th><th>Prix PS5</th><th>Source</th></tr></thead><tbody id="historyRows"></tbody></table></div></section>
+<footer class="muted">Source : FC27 Market Radar V2 · Les données peuvent être partielles ou retardées. Aucun achat automatique.</footer></main>
+<script>
+const API='https://fc27-market-radar-test.jeromeblay.workers.dev';
+const $=id=>document.getElementById(id);let data={trading:[],investment:[]},type='trading';
+const fmt=n=>n==null?'—':Math.round(Number(n)).toLocaleString('fr-FR');
+const date=s=>{if(!s)return '—';const d=new Date(s);return Number.isNaN(d.getTime())?'—':d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function scoreClass(n){return n>=70?'high':n>=50?'mid':'low'}
+async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status+' sur '+path);return r.json()}
+function render(){
+ let list=[...(data[type]||[])],q=$('search').value.trim().toLowerCase(),min=Number($('minConfidence').value),sort=$('sort').value;
+ list=list.filter(c=>(c.name||'').toLowerCase().includes(q)&&Number(c.confidence||0)>=min);
+ if(sort==='confidence')list.sort((a,b)=>(b.confidence||0)-(a.confidence||0));
+ if(sort==='priceAsc')list.sort((a,b)=>(a.currentPrice||Infinity)-(b.currentPrice||Infinity));
+ if(sort==='priceDesc')list.sort((a,b)=>(b.currentPrice||0)-(a.currentPrice||0));
+ if(sort==='score')list.sort((a,b)=>(b.score||0)-(a.score||0));
+ $('rows').innerHTML=list.map(c=>'<tr><td><button class="cardname" data-id="'+esc(c.card_id)+'">'+esc(c.name)+'</button><div class="muted">'+esc(c.rarity_name||c.position||'')+'</div></td><td>'+fmt(c.rating)+'</td><td>'+fmt(c.currentPrice)+'</td><td>'+fmt(c.averagePrice)+'</td><td class="'+(Number(c.variation)>=0?'ok':'bad')+'">'+(c.variation==null?'—':(c.variation>0?'+':'')+Number(c.variation).toFixed(1)+' %')+'</td><td>'+fmt(c.confidence)+' %</td><td><span class="score '+scoreClass(c.score)+'">'+fmt(c.score)+'/100</span></td></tr>').join('');
+ $('empty').style.display=list.length?'none':'block';
+ document.querySelectorAll('.cardname').forEach(b=>b.addEventListener('click',()=>showDetail(b.dataset.id)));
+}
+async function showDetail(id){
+ const box=$('detail');box.style.display='block';$('detailTitle').textContent='Chargement…';$('historyRows').innerHTML='';
+ try{const r=await get('/v2/card?id='+encodeURIComponent(id));if(!r.ok)throw new Error(r.error||'Carte introuvable');const c=r.card,a=r.analysis;
+ $('detailTitle').textContent=c.name+' · '+(c.rarity_name||'Carte');$('detailSummary').textContent='Prix actuel : '+fmt(a.currentPrice)+' crédits · moyenne : '+fmt(a.averagePrice)+' · observations : '+a.observations+' · confiance : '+a.confidence+' % · état : '+a.status;
+ $('historyRows').innerHTML=(r.history||[]).slice().reverse().map(h=>'<tr><td>'+date(h.captured_at)+'</td><td>'+fmt(h.price)+'</td><td>'+esc(h.source||'—')+'</td></tr>').join('');
+ }catch(e){$('detailTitle').textContent='Détail indisponible';$('detailSummary').textContent=e.message}box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function refresh(){
+ $('refresh').disabled=true;$('status').textContent='Lecture des données du radar…';
+ try{
+ const [health,analytics,trading,investment]=await Promise.all([get('/v2/health'),get('/v2/analytics'),get('/v2/radar?type=trading'),get('/v2/radar?type=investment')]);
+ if(!health.ok||!analytics.ok||!trading.ok||!investment.ok)throw new Error('Certaines données sont incomplètes.');
+ data.trading=trading.cards||[];data.investment=investment.cards||[];
+ $('totalCards').textContent=fmt(analytics.totals?.totalCards);$('pricedCards').textContent=fmt(analytics.totals?.cardsWithPrices);$('snapshots').textContent=fmt(analytics.totals?.totalPriceSnapshots);$('lastUpdate').textContent=date(analytics.totals?.lastPriceUpdate);
+ const n=analytics.totals?.cardsWithPrices||0,total=analytics.totals?.totalCards||0;
+ $('status').innerHTML='<span class="ok">Connexion opérationnelle.</span> '+n+' cartes ont au moins un prix sur '+total+' cartes au catalogue. Le classement achat-revente contient '+data.trading.length+' cartes et le classement investissement '+data.investment.length+'.'+(n<total?'<br><span class="warn">Couverture partielle : le radar ne suit pas encore toutes les cartes.</span>':'');
+ render();
+ }catch(e){$('status').innerHTML='<span class="bad">Connexion impossible :</span> '+esc(e.message)+'<br>Vérifie que le Worker de test est bien déployé.'}
+ finally{$('refresh').disabled=false}
+}
+document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{type=b.dataset.type;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));render()}));
+['search','minConfidence','sort'].forEach(id=>$(id).addEventListener('input',render));
+$('refresh').addEventListener('click',refresh);$('closeDetail').addEventListener('click',()=>$('detail').style.display='none');refresh();
+</script></body></html>
