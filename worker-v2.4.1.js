@@ -387,7 +387,17 @@ const investmentScore = Math.round(clamp(
   100
 
 ));
+const investmentScoreCapped =
 
+  mediumVariation <= -3
+
+    ? Math.min(investmentScore, 40)
+
+    : mediumVariation <= -1
+
+      ? Math.min(investmentScore, 55)
+
+      : investmentScore;
   return {
 
     observations: valid.length,
@@ -412,7 +422,7 @@ const investmentScore = Math.round(clamp(
 
     investmentScore: latestIsAnomaly || confidence < 25 || !hasEnoughData
 
-      ? null : investmentScore,
+      ? null : investmentScoreCapped,
 
     confidence: latestIsAnomaly ? 0 : confidence,
 
