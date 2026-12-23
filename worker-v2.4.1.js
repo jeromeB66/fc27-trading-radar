@@ -351,34 +351,27 @@ function analyse(history) {
 
 const investmentScore = Math.round(clamp(
 
-    20 +
+  20 +
 
-    discount * 2.0 +
+  discount * 1.0 +
 
-    positiveMomentum * 0.4 +
+  Math.max(mediumVariation, 0) * 1.2 +
 
-    stability * 0.20 +
+  stability * 0.15 +
 
-    confidence * 0.10 -
+  confidence * 0.10 -
 
-    Math.max(variation, 0) * 0.8 -
+  Math.max(-variation, 0) * 1.5 -
 
-    volatility * 0.5,
+  Math.max(-mediumVariation, 0) * 2.0 -
 
-    0,
+  volatility * 0.8,
 
-    100
+  0,
 
-  ));
-  const hasEnoughData = values.length >= 5 && spanHours >= 4;
+  100
 
-  const hasSignal =
-
-    movementRatio >= 0.15 ||
-
-    Math.abs(variation) >= 1 ||
-
-    Math.abs(mediumVariation) >= 0.5;
+));
 
   return {
 
