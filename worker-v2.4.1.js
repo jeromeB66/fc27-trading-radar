@@ -358,23 +358,25 @@ function analyse(history) {
 
   ));
 
+const premium = clamp(-gap, 0, 20);
+
+const rebound = clamp(mediumVariation, 0, 5);
+
 const investmentScore = Math.round(clamp(
 
-  20 +
+  15 +
 
-  discount * 1.0 +
+  discount * 2.5 +
 
-  Math.max(mediumVariation, 0) * 1.2 +
+  rebound * 2.0 +
 
   stability * 0.15 +
 
   confidence * 0.10 -
 
-  Math.max(-variation, 0) * 1.5 -
+  premium * 1.5 -
 
-  Math.max(-mediumVariation, 0) * 2.0 -
-
-  volatility * 0.8,
+  volatility * 0.5,
 
   0,
 
