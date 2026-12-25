@@ -1767,7 +1767,7 @@ async function getRadarV2(url, env) {
 
       WHERE card_id = ?
 
-        AND captured_at >= datetime('now', '-8 days')
+        AND datetime(captured_at) >= datetime('now', '-8 days')
 
       ORDER BY captured_at ASC
 
