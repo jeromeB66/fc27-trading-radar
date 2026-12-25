@@ -340,6 +340,263 @@ function v2BuildMarketProfile(history, now = Date.now()) {
   };
 
 }
+
+
+// ======================================================
+
+// FC27 MARKET RADAR V2
+
+// BLOC 2 : MOTEUR DES STRATEGIES
+
+// ======================================================
+
+const V2_STRATEGIES = {
+
+  easy_lazy: {
+
+    label: "Easy Lazy",
+
+    description: "Recherche de décotes et de retours vers le prix de référence",
+
+    minHistory: 24,
+
+    maxVolatility: 4.5,
+
+    minDiscount: 3
+
+  },
+
+  millionaire: {
+
+    label: "Millionnaire",
+
+    description: "Recherche de mouvements de prix exploitables",
+
+    minHistory: 12,
+
+    maxVolatility: 8,
+
+    minDiscount: 1
+
+  },
+
+  avion: {
+
+    label: "Avion",
+
+    description: "Recherche de variations rapides avec potentiel de rebond",
+
+    minHistory: 8,
+
+    maxVolatility: 15,
+
+    minDiscount: 0
+
+  },
+
+  icons: {
+
+    label: "Icons",
+
+    description: "Analyse dédiée aux cartes Icon",
+
+    minHistory: 12,
+
+    maxVolatility: 10,
+
+    minDiscount: 1
+
+  },
+
+  specials: {
+
+    label: "Cartes spéciales",
+
+    description: "Analyse des cartes promotionnelles",
+
+    minHistory: 8,
+
+    maxVolatility: 15,
+
+    minDiscount: 0
+
+  }
+
+};
+
+function v2GetCardCategory(card) {
+
+  const text = [
+
+    card?.rarityName,
+
+    card?.group,
+
+    card?.category,
+
+    card?.type
+
+  ]
+
+    .filter(Boolean)
+
+    .join(" ")
+
+    .toLowerCase();
+
+  if (
+
+    text.includes("icon") ||
+
+    text.includes("icône")
+
+  ) return "icons";
+
+  if (
+
+    text.includes("special") ||
+
+    text.includes("winter") ||
+
+    text.includes("thunderstruck") ||
+
+    text.includes("promo") ||
+
+    text.includes("totw") ||
+
+    text.includes("team of the week")
+
+  ) return "specials";
+
+  return "standard";
+
+}
+
+function v2EvaluateStrategy(card, profile) {
+
+  const category = v2GetCardCategory(card);
+
+  const results = [];
+
+  for (const [key, strategy] of Object.entries(V2_STRATEGIES)) {
+
+    const observations = profile?.observations || 0;
+
+    const volatility = profile?.volatility;
+
+    const current = profile?.currentPrice;
+
+    const reference = profile?.recentMedian;
+
+    const variation24h = profile?.variation24h;
+
+    if (
+
+      observations < strategy.minHistory ||
+
+      current === null ||
+
+      reference === null ||
+
+      !Number.isFinite(current) ||
+
+      !Number.isFinite(reference) ||
+
+      reference <= 0
+
+    ) continue;
+
+    if (
+
+      volatility !== null &&
+
+      Number.isFinite(volatility) &&
+
+      volatility > strategy.maxVolatility
+
+    ) continue;
+
+    if (
+
+      key === "icons" &&
+
+      category !== "icons"
+
+    ) continue;
+
+    if (
+
+      key === "specials" &&
+
+      category !== "specials"
+
+    ) continue;
+
+    const discount = ((reference - current) / reference) * 100;
+
+    if (discount < strategy.minDiscount) continue;
+
+    let score = 50;
+
+    score += Math.min(25, discount * 2);
+
+    if (variation24h !== null && variation24h > 0) {
+
+      score += Math.min(10, variation24h);
+
+    }
+
+    if (volatility !== null && volatility < 3) {
+
+      score += 10;
+
+    }
+
+    if (profile.freshness === "fresh") {
+
+      score += 5;
+
+    } else if (profile.freshness === "stale") {
+
+      score -= 20;
+
+    }
+
+    score = Math.max(0, Math.min(100, Math.round(score)));
+
+    results.push({
+
+      key,
+
+      label: strategy.label,
+
+      score,
+
+      discount: Number(discount.toFixed(2)),
+
+      referencePrice: Math.round(reference),
+
+      currentPrice: Math.round(current),
+
+      volatility,
+
+      variation24h,
+
+      status:
+
+        profile.freshness === "fresh"
+
+          ? "to_verify"
+
+          : "stale_data"
+
+    });
+
+  }
+
+  return results.sort((a, b) => b.score - a.score);
+
+}
 function analyse(history) {
 
   const rows = Array.isArray(history)
