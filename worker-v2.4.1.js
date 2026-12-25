@@ -161,15 +161,68 @@ function v2WindowVariation(
 
 }
 
+function v2PrepareHistory(history) {
+
+  const rawRows = v2ValidHistory(history);
+  const anomalyIndexes = new Set();
+
+  // Ignore uniquement les points aberrants isoles, encadres par des releves coherents.
+  for (let i = 2; i < rawRows.length - 2; i++) {
+    const reference = v2Median([
+      rawRows[i - 2].price,
+      rawRows[i - 1].price,
+      rawRows[i + 1].price,
+      rawRows[i + 2].price
+    ]);
+    if (!reference || reference <= 0) continue;
+    const ratio = Math.max(rawRows[i].price / reference, reference / rawRows[i].price);
+    if (ratio >= 2.5) anomalyIndexes.add(i);
+  }
+
+  let cleanRows = rawRows.filter((item, index) => !anomalyIndexes.has(index));
+  const latest = rawRows[rawRows.length - 1] || null;
+  let latestIsAnomaly = false;
+
+  // Le dernier point n'a pas encore de releve futur pour le confirmer : on le met en revue.
+  if (latest && cleanRows.length > 1) {
+    const previousRows = cleanRows.filter(item => item.time < latest.time).slice(-4);
+    const reference = v2Median(previousRows.map(item => item.price));
+    if (reference && reference > 0) {
+      const ratio = Math.max(latest.price / reference, reference / latest.price);
+      latestIsAnomaly = ratio >= 2.5;
+    }
+  }
+
+  if (latestIsAnomaly) {
+    cleanRows = cleanRows.filter(item => item.time < latest.time);
+  }
+
+  return {
+    rows: cleanRows,
+    latest,
+    latestIsAnomaly,
+    anomalyCount: anomalyIndexes.size + (latestIsAnomaly ? 1 : 0),
+    rawObservations: rawRows.length
+  };
+}
+
 function v2BuildMarketProfile(history, now = Date.now()) {
 
-  const rows = v2ValidHistory(history);
+  const prepared = v2PrepareHistory(history);
+  const rows = prepared.rows;
+  const rawLatest = prepared.latest;
 
   if (!rows.length) {
 
     return {
 
       observations: 0,
+
+      usedObservations: 0,
+
+      anomalyCount: 0,
+
+      latestIsAnomaly: false,
 
       currentPrice: null,
 
@@ -199,7 +252,7 @@ function v2BuildMarketProfile(history, now = Date.now()) {
 
   }
 
-  const latest = rows[rows.length - 1];
+  const latest = rawLatest;
 
   const last24h = rows.filter(
 
@@ -283,7 +336,13 @@ function v2BuildMarketProfile(history, now = Date.now()) {
 
   return {
 
-    observations: rows.length,
+    observations: prepared.rawObservations,
+
+    usedObservations: rows.length,
+
+    anomalyCount: prepared.anomalyCount,
+
+    latestIsAnomaly: prepared.latestIsAnomaly,
 
     currentPrice: Math.round(latest.price),
 
@@ -485,6 +544,8 @@ function v2EvaluateStrategy(card, profile) {
     const volatility = profile?.volatility;
 
     const current = profile?.currentPrice;
+
+    if (profile?.latestIsAnomaly) continue;
 
     const reference = profile?.recentMedian;
 
