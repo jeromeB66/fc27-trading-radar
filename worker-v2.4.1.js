@@ -50,6 +50,296 @@ function median(numbers) {
 
 }
 
+
+// ======================================================
+
+// FC27 MARKET RADAR V2 - MOTEUR GLOBAL
+
+// BLOC 1 : PROFIL HISTORIQUE ET TENDANCES TEMPORELLES
+
+// ======================================================
+
+function v2ValidHistory(history) {
+
+  return (Array.isArray(history) ? history : [])
+
+    .map(item => ({
+
+      price: Number(item.price),
+
+      time: Date.parse(item.captured_at)
+
+    }))
+
+    .filter(item =>
+
+      Number.isFinite(item.price) &&
+
+      item.price > 0 &&
+
+      Number.isFinite(item.time)
+
+    )
+
+    .sort((a, b) => a.time - b.time);
+
+}
+
+function v2Median(values) {
+
+  const sorted = values
+
+    .filter(value => Number.isFinite(value) && value > 0)
+
+    .sort((a, b) => a - b);
+
+  if (!sorted.length) return null;
+
+  const middle = Math.floor(sorted.length / 2);
+
+  return sorted.length % 2
+
+    ? sorted[middle]
+
+    : (sorted[middle - 1] + sorted[middle]) / 2;
+
+}
+
+function v2Variation(current, reference) {
+
+  if (
+
+    !Number.isFinite(current) ||
+
+    !Number.isFinite(reference) ||
+
+    reference <= 0
+
+  ) return null;
+
+  return Number(
+
+    (((current - reference) / reference) * 100).toFixed(2)
+
+  );
+
+}
+
+function v2WindowVariation(
+
+  history,
+
+  now,
+
+  hours,
+
+  toleranceHours
+
+) {
+
+  const target = now - hours * 3600000;
+
+  const maxLag = toleranceHours * 3600000;
+
+  const reference = [...history]
+
+    .reverse()
+
+    .find(item => item.time <= target);
+
+  if (!reference) return null;
+
+  if (target - reference.time > maxLag) {
+
+    return null;
+
+  }
+
+  const latest = history[history.length - 1];
+
+  return v2Variation(latest.price, reference.price);
+
+}
+
+function v2BuildMarketProfile(history, now = Date.now()) {
+
+  const rows = v2ValidHistory(history);
+
+  if (!rows.length) {
+
+    return {
+
+      observations: 0,
+
+      currentPrice: null,
+
+      recentMedian: null,
+
+      weeklyMedian: null,
+
+      variation6h: null,
+
+      variation24h: null,
+
+      variation72h: null,
+
+      variation7d: null,
+
+      volatility: null,
+
+      lastUpdate: null,
+
+      ageMinutes: null,
+
+      freshness: "unknown",
+
+      historyStatus: "insufficient"
+
+    };
+
+  }
+
+  const latest = rows[rows.length - 1];
+
+  const last24h = rows.filter(
+
+    item => item.time >= now - 24 * 3600000
+
+  );
+
+  const last7d = rows.filter(
+
+    item => item.time >= now - 7 * 24 * 3600000
+
+  );
+
+  const recentMedian = v2Median(
+
+    last24h.slice(-6).map(item => item.price)
+
+  );
+
+  const weeklyMedian = v2Median(
+
+    last7d.map(item => item.price)
+
+  );
+
+  const returns = [];
+
+  for (let i = 1; i < last24h.length; i++) {
+
+    const previous = last24h[i - 1].price;
+
+    const current = last24h[i].price;
+
+    if (previous > 0) {
+
+      returns.push(
+
+        ((current - previous) / previous) * 100
+
+      );
+
+    }
+
+  }
+
+  const volatility = returns.length
+
+    ? Math.sqrt(
+
+        returns.reduce((sum, value) => sum + value * value, 0)
+
+        / returns.length
+
+      )
+
+    : null;
+
+  const ageMinutes = Math.max(
+
+    0,
+
+    Math.round((now - latest.time) / 60000)
+
+  );
+
+  const freshness =
+
+    ageMinutes <= 90 ? "fresh" :
+
+    ageMinutes <= 180 ? "aging" :
+
+    "stale";
+
+  const historyStatus =
+
+    rows.length < 6 ? "insufficient" :
+
+    rows.length < 24 ? "provisional" :
+
+    "usable";
+
+  return {
+
+    observations: rows.length,
+
+    currentPrice: Math.round(latest.price),
+
+    recentMedian: recentMedian === null
+
+      ? null
+
+      : Math.round(recentMedian),
+
+    weeklyMedian: weeklyMedian === null
+
+      ? null
+
+      : Math.round(weeklyMedian),
+
+    variation6h: v2WindowVariation(
+
+      rows, now, 6, 2
+
+    ),
+
+    variation24h: v2WindowVariation(
+
+      rows, now, 24, 3
+
+    ),
+
+    variation72h: v2WindowVariation(
+
+      rows, now, 72, 6
+
+    ),
+
+    variation7d: v2WindowVariation(
+
+      rows, now, 168, 12
+
+    ),
+
+    volatility: volatility === null
+
+      ? null
+
+      : Number(volatility.toFixed(2)),
+
+    lastUpdate: new Date(latest.time).toISOString(),
+
+    ageMinutes,
+
+    freshness,
+
+    historyStatus
+
+  };
+
+}
 function analyse(history) {
 
   const rows = Array.isArray(history)
