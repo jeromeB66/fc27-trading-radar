@@ -597,6 +597,137 @@ function v2EvaluateStrategy(card, profile) {
   return results.sort((a, b) => b.score - a.score);
 
 }
+
+
+// ======================================================
+
+// FC27 MARKET RADAR V2
+
+// BLOC 3 : CALCUL ACHAT / REVENTE / BENEFICE NET
+
+// ======================================================
+
+const V2_MARKET_TAX = 0.05;
+
+function v2CalculateTrade(sellTarget, desiredProfit = 0) {
+
+  const sell = Number(sellTarget);
+
+  const profitWanted = Number(desiredProfit);
+
+  if (
+
+    !Number.isFinite(sell) ||
+
+    sell <= 0 ||
+
+    !Number.isFinite(profitWanted) ||
+
+    profitWanted < 0
+
+  ) {
+
+    return {
+
+      valid: false,
+
+      reason: "invalid_price"
+
+    };
+
+  }
+
+  const netAfterTax = Math.floor(
+
+    sell * (1 - V2_MARKET_TAX)
+
+  );
+
+  const maxBuy = Math.max(
+
+    0,
+
+    netAfterTax - Math.ceil(profitWanted)
+
+  );
+
+  const breakEven = Math.floor(
+
+    netAfterTax
+
+  );
+
+  return {
+
+    valid: true,
+
+    sellTarget: Math.floor(sell),
+
+    taxRate: V2_MARKET_TAX,
+
+    estimatedTax: Math.ceil(sell * V2_MARKET_TAX),
+
+    netAfterTax,
+
+    breakEven,
+
+    desiredProfit: Math.ceil(profitWanted),
+
+    maxBuy,
+
+    profitAtMaxBuy: netAfterTax - maxBuy,
+
+    marginPercent: maxBuy > 0
+
+      ? Number(
+
+          (((netAfterTax - maxBuy) / maxBuy) * 100).toFixed(2)
+
+        )
+
+      : null,
+
+    warning: "Prix indicatif : vérifier le prix réel et les paliers du marché PS5."
+
+  };
+
+}
+
+function v2BuildTradeTargets(profile, desiredProfit = 0) {
+
+  const sellTarget = Number(
+
+    profile?.recentMedian
+
+  );
+
+  if (
+
+    !Number.isFinite(sellTarget) ||
+
+    sellTarget <= 0
+
+  ) {
+
+    return {
+
+      valid: false,
+
+      reason: "missing_reference_price"
+
+    };
+
+  }
+
+  return v2CalculateTrade(
+
+    sellTarget,
+
+    desiredProfit
+
+  );
+
+}
 function analyse(history) {
 
   const rows = Array.isArray(history)
