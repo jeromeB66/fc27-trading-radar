@@ -105,6 +105,23 @@ function v2Median(values) {
 
 }
 
+// Détection robuste des points isolés : médiane + MAD sur les logarithmes.
+function v2IsLocalPriceAnomaly(price, neighborPrices) {
+  const values = neighborPrices.filter(value => Number.isFinite(value) && value > 0);
+  if (!Number.isFinite(price) || price <= 0 || values.length < 4) return false;
+  const logs = values.map(value => Math.log(value));
+  const center = v2Median(logs);
+  const deviations = logs.map(value => Math.abs(value - center));
+  const mad = v2Median(deviations);
+  const robustSigma = mad * 1.4826;
+  const delta = Math.abs(Math.log(price) - center);
+  const ratio = Math.max(price / Math.exp(center), Math.exp(center) / price);
+  return ratio >= 1.15 && (
+    robustSigma < 0.000001 ? delta >= Math.log(1.15) :
+    delta / robustSigma >= 3.5
+  );
+}
+
 function v2Variation(current, reference) {
 
   if (
@@ -162,40 +179,27 @@ function v2WindowVariation(
 }
 
 function v2PrepareHistory(history) {
-
   const rawRows = v2ValidHistory(history);
   const anomalyIndexes = new Set();
 
-  // Ignore uniquement les points aberrants isoles, encadres par des releves coherents.
   for (let i = 2; i < rawRows.length - 2; i++) {
-    const reference = v2Median([
-      rawRows[i - 2].price,
-      rawRows[i - 1].price,
-      rawRows[i + 1].price,
-      rawRows[i + 2].price
-    ]);
-    if (!reference || reference <= 0) continue;
-    const ratio = Math.max(rawRows[i].price / reference, reference / rawRows[i].price);
-    if (ratio >= 2.5) anomalyIndexes.add(i);
+    const neighbors = [
+      rawRows[i - 2].price, rawRows[i - 1].price,
+      rawRows[i + 1].price, rawRows[i + 2].price
+    ];
+    if (v2IsLocalPriceAnomaly(rawRows[i].price, neighbors)) anomalyIndexes.add(i);
   }
 
   let cleanRows = rawRows.filter((item, index) => !anomalyIndexes.has(index));
   const latest = rawRows[rawRows.length - 1] || null;
   let latestIsAnomaly = false;
 
-  // Le dernier point n'a pas encore de releve futur pour le confirmer : on le met en revue.
-  if (latest && cleanRows.length > 1) {
+  if (latest && cleanRows.length >= 4) {
     const previousRows = cleanRows.filter(item => item.time < latest.time).slice(-4);
-    const reference = v2Median(previousRows.map(item => item.price));
-    if (reference && reference > 0) {
-      const ratio = Math.max(latest.price / reference, reference / latest.price);
-      latestIsAnomaly = ratio >= 2.5;
-    }
+    latestIsAnomaly = v2IsLocalPriceAnomaly(latest.price, previousRows.map(item => item.price));
   }
 
-  if (latestIsAnomaly) {
-    cleanRows = cleanRows.filter(item => item.time < latest.time);
-  }
+  if (latestIsAnomaly) cleanRows = cleanRows.filter(item => item.time < latest.time);
 
   return {
     rows: cleanRows,
@@ -846,50 +850,17 @@ function analyse(history) {
     };
 
   }
-    // Détection locale des anomalies de prix.
-
-  // Les relevés bruts dans D1 ne sont jamais supprimés.
-
+    // Détection robuste des points aberrants, sans toucher aux relevés bruts D1.
   const anomalyIndexes = new Set();
 
-  for (let i = 0; i < valid.length; i++) {
-
-    const neighbors = [];
-
-    for (
-
-      let j = Math.max(0, i - 2);
-
-      j <= Math.min(valid.length - 1, i + 2);
-
-      j++
-
-    ) {
-
-      if (j !== i) neighbors.push(valid[j].price);
-
-    }
-
-    if (neighbors.length < 2) continue;
-
-    const reference = median(neighbors);
-
-    if (!reference || reference <= 0) continue;
-
-    const ratio = Math.max(
-
-      valid[i].price / reference,
-
-      reference / valid[i].price
-
-    );
-
-    if (ratio >= 2.5) {
-
+  for (let i = 2; i < valid.length - 2; i++) {
+    const neighbors = [
+      valid[i - 2].price, valid[i - 1].price,
+      valid[i + 1].price, valid[i + 2].price
+    ];
+    if (v2IsLocalPriceAnomaly(valid[i].price, neighbors)) {
       anomalyIndexes.add(valid[i].index);
-
     }
-
   }
 
   const clean = valid.filter(
@@ -1037,18 +1008,13 @@ function analyse(history) {
 
     movementRatio * 30;
 
+  const anomalyPenalty = Math.min(
+    25,
+    (anomalyIndexes.size / Math.max(valid.length, 1)) * 150
+  );
+
   const confidence = Math.round(
-
-    clamp(
-
-      sampleQuality + timeQuality + movementQuality,
-
-      0,
-
-      100
-
-    )
-
+    clamp(sampleQuality + timeQuality + movementQuality - anomalyPenalty, 0, 100)
   );
 
   const gap = averagePrice > 0
