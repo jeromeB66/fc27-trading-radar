@@ -109,10 +109,17 @@ function v2Median(values) {
 function v2IsLocalPriceAnomaly(price, neighborPrices) {
   const values = neighborPrices.filter(value => Number.isFinite(value) && value > 0);
   if (!Number.isFinite(price) || price <= 0 || values.length < 4) return false;
+  const medianOf = list => {
+    const sorted = [...list].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2
+      ? sorted[middle]
+      : (sorted[middle - 1] + sorted[middle]) / 2;
+  };
   const logs = values.map(value => Math.log(value));
-  const center = v2Median(logs);
+  const center = medianOf(logs);
   const deviations = logs.map(value => Math.abs(value - center));
-  const mad = v2Median(deviations);
+  const mad = medianOf(deviations);
   const robustSigma = mad * 1.4826;
   const delta = Math.abs(Math.log(price) - center);
   const ratio = Math.max(price / Math.exp(center), Math.exp(center) / price);
