@@ -2184,6 +2184,16 @@ export default {
 
       }
 
+
+// FC27 MARKET RADAR V2 - NOUVELLE ROUTE
+
+if (url.pathname === "/v2/radar-pro") {
+
+  const result = await getRadarV2(url, env);
+
+  return json(result, result.ok ? 200 : 400);
+
+}
       if (url.pathname === "/v2/radar") {
 
         const result = await getRadar(url, env);
