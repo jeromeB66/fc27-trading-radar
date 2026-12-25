@@ -1675,6 +1675,209 @@ async function getRadar(url, env) {
   };
 
 }
+
+
+// ======================================================
+
+// FC27 MARKET RADAR V2
+
+// BLOC 4 : NOUVEAU RADAR CONNECTE A D1
+
+// ======================================================
+
+async function getRadarV2(url, env) {
+
+  const strategyFilter =
+
+    url.searchParams.get("strategy") || "all";
+
+  const allowedStrategies = [
+
+    "all",
+
+    "easy_lazy",
+
+    "millionaire",
+
+    "avion",
+
+    "icons",
+
+    "specials"
+
+  ];
+
+  if (!allowedStrategies.includes(strategyFilter)) {
+
+    return {
+
+      ok: false,
+
+      error: "Strategie inconnue."
+
+    };
+
+  }
+
+  const minProfit = Math.max(
+
+    0,
+
+    Number(url.searchParams.get("minProfit") || 0)
+
+  );
+
+  const result = await env.DB.prepare(`
+
+    SELECT
+
+      c.card_id,
+
+      c.name,
+
+      c.rating,
+
+      c.rarity_name,
+
+      c.source_group,
+
+      COUNT(p.id) AS observations
+
+    FROM cards c
+
+    INNER JOIN price_snapshots p
+
+      ON p.card_id = c.card_id
+
+    GROUP BY c.card_id
+
+    HAVING COUNT(p.id) >= 2
+
+  `).all();
+
+  const cards = [];
+
+  for (const row of result.results || []) {
+
+    const historyResult = await env.DB.prepare(`
+
+      SELECT price, captured_at
+
+      FROM price_snapshots
+
+      WHERE card_id = ?
+
+        AND captured_at >= datetime('now', '-8 days')
+
+      ORDER BY captured_at ASC
+
+    `).bind(row.card_id).all();
+
+    const history = historyResult.results || [];
+
+    const profile = v2BuildMarketProfile(history);
+
+    const strategies = v2EvaluateStrategy(
+
+      {
+
+        rarityName: row.rarity_name,
+
+        group: row.source_group
+
+      },
+
+      profile
+
+    );
+
+    const matchingStrategies = strategies.filter(
+
+      item =>
+
+        strategyFilter === "all" ||
+
+        item.key === strategyFilter
+
+    );
+
+    if (!matchingStrategies.length) continue;
+
+    const trade = v2BuildTradeTargets(
+
+      profile,
+
+      minProfit
+
+    );
+
+    cards.push({
+
+      card_id: row.card_id,
+
+      name: row.name,
+
+      rating: row.rating,
+
+      rarity_name: row.rarity_name,
+
+      source_group: row.source_group,
+
+      profile,
+
+      strategies: matchingStrategies,
+
+      bestStrategy: matchingStrategies[0],
+
+      trade,
+
+      marketStatus:
+
+        profile.freshness === "fresh" &&
+
+        profile.historyStatus === "usable"
+
+          ? "verify_in_game"
+
+          : "insufficient_or_old_data",
+
+      liquidity: "unknown",
+
+      tradeable: "not_verified"
+
+    });
+
+  }
+
+  cards.sort((a, b) =>
+
+    b.bestStrategy.score - a.bestStrategy.score
+
+  );
+
+  return {
+
+    ok: true,
+
+    version: VERSION,
+
+    radar: "V2",
+
+    strategy: strategyFilter,
+
+    count: cards.length,
+
+    generatedAt: new Date().toISOString(),
+
+    warning:
+
+      "Prix de reference historiques. Echangeabilite et prix de vente reels a verifier sur PS5.",
+
+    cards
+
+  };
+
+}
 async function getAnalytics(env) {
 
   const totals = await env.DB.prepare(`
