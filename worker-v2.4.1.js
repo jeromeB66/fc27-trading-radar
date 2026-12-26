@@ -1214,16 +1214,27 @@ async function collectMarket(env, startPage = 1, maxPages = 20) {
 
   while (pagesFetched < maxPages) {
     const upstreamUrl = "https://api.crawlora.net/api/v1/futgg/fc27/players?page=" + page + "&count=100";
-    const upstream = await fetch(upstreamUrl, {
-      headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
-    });
-    const raw = await upstream.text();
-    let payload;
-    try { payload = JSON.parse(raw); }
-    catch { throw new Error("Réponse Crawlora catalogue page " + page + " non JSON."); }
-
-    if (!upstream.ok || Number(payload?.code) !== 200 || !payload?.data) {
-      throw new Error("Crawlora catalogue page " + page + " HTTP " + upstream.status + " ou code API invalide.");
+    let upstream, raw = "", payload;
+    // Le catalogue Crawlora applique une limite de débit. Réessayer les erreurs temporaires.
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      upstream = await fetch(upstreamUrl, {
+        headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
+      });
+      raw = await upstream.text();
+      try { payload = JSON.parse(raw); } catch { payload = null; }
+      if (upstream.ok && Number(payload?.code) === 200 && payload?.data) break;
+      const retryable = [429, 500, 502, 503, 504].includes(upstream.status);
+      if (!retryable || attempt === 4) {
+        throw new Error("Crawlora catalogue page " + page + " HTTP " + upstream.status + " après " + attempt + " tentative(s).");
+      }
+      const retryAfter = Number(upstream.headers.get("Retry-After"));
+      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 8000)
+        : attempt * 1500;
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+    if (!upstream?.ok || Number(payload?.code) !== 200 || !payload?.data) {
+      throw new Error("Réponse Crawlora catalogue page " + page + " invalide après nouvelles tentatives.");
     }
 
     // Endpoint catalogue confirmé : GET /futgg/fc27/players?page=N
@@ -2034,7 +2045,7 @@ export default {
       if (url.pathname === "/v2/collect") {
 
         const startPage = Math.max(1, Math.floor(num(url.searchParams.get("page"), 1)));
-        return json(await collectMarket(env, startPage, 20));
+        return json(await collectMarket(env, startPage, 5));
 
       }
 
