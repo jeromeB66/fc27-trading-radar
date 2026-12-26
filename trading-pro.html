@@ -188,18 +188,35 @@ async function refreshClubPrices(){
  const linked=clubPlayers.filter(p=>p.cardId);
  const status=$("clubRefreshStatus");
  if(!linked.length){status.textContent="Aucune carte liée. Utilise d’abord « Rechercher la carte dans le catalogue ».";return;}
- const button=$("clubRefreshAll");button.disabled=true;status.textContent="Actualisation de "+linked.length+" carte(s)…";
+ const button=$("clubRefreshAll");button.disabled=true;
  let updated=0,missing=0,failed=0;
- for(let i=0;i<linked.length;i+=4){
-  const batch=linked.slice(i,i+4);
-  const results=await Promise.all(batch.map(async p=>{
-   try{const data=await api("/v2/card?id="+encodeURIComponent(p.cardId));const history=Array.isArray(data.history)?data.history:[];const latest=[...history].reverse().find(x=>x.source==="FUT.GG PS5 Dynamic"&&Number(x.price)>0);if(!latest)return {missing:true};p.marketPrice=Number(latest.price);p.catalogueUpdatedAt=latest.captured_at||"";return {updated:true};}
-   catch(e){return {error:true};}
-  }));
-  for(const item of results){if(item.updated)updated++;else if(item.missing)missing++;else failed++;}
-  status.textContent="Actualisation en cours : "+Math.min(i+batch.length,linked.length)+"/"+linked.length+" cartes…";
+ try{
+  status.textContent="Actualisation de "+linked.length+" carte(s)…";
+  for(let i=0;i<linked.length;i+=4){
+   const batch=linked.slice(i,i+4);
+   const results=await Promise.all(batch.map(async p=>{
+    try{
+     const data=await api("/v2/card?id="+encodeURIComponent(p.cardId));
+     const history=Array.isArray(data.history)?data.history:[];
+     const latest=history.slice().reverse().find(x=>x.source==="FUT.GG PS5 Dynamic"&&Number(x.price)>0);
+     if(!latest)return {missing:true};
+     p.marketPrice=Number(latest.price);
+     p.catalogueUpdatedAt=latest.captured_at||"";
+     return {updated:true};
+    }catch(e){return {error:true};}
+   }));
+   for(const item of results){if(item.updated)updated++;else if(item.missing)missing++;else failed++;}
+   saveClub();
+   status.textContent="Actualisation en cours : "+Math.min(i+batch.length,linked.length)+"/"+linked.length+" cartes…";
+  }
+  renderClub();
+  status.textContent="Terminé : "+updated+" prix actualisé(s), "+missing+" sans relevé FUT.GG, "+failed+" erreur(s). Prix indicatifs, pas des annonces en direct.";
+ }catch(e){
+  saveClub();renderClub();
+  status.textContent="Actualisation interrompue : "+esc(e.message)+". Les prix déjà actualisés ont été conservés.";
+ }finally{
+  button.disabled=false;
  }
- saveClub();renderClub();status.textContent="Terminé : "+updated+" prix actualisé(s), "+missing+" sans relevé FUT.GG, "+failed+" erreur(s). Prix indicatifs, pas des annonces en direct.";button.disabled=false;
 }
 async function searchClubCard(id){
  const p=clubPlayers.find(x=>x.id===id);if(!p)return;
