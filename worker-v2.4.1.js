@@ -1189,68 +1189,129 @@ async function fetchFutggSnapshot(env) {
     indexEntries: deltas.length + 1, pricedCount, statusCounts, priceByEaId,
     raw: JSON.stringify(prices) };
 }
-async function collectMarket(env) {
+async function collectMarket(env, startPage = 1, maxPages = 35) {
   if (!env.DB) throw new Error("Binding D1 DB absent.");
   if (!env.OLD_API) throw new Error("Binding OLD_API absent.");
-  const [upstream, feed] = await Promise.all([
-    env.OLD_API.fetch("https://fc27-trading-api.internal/prices?dataset=player-prices-ps5"),
-    fetchFutggSnapshot(env)
-  ]);
-  const metadataRaw = await upstream.text();
-  let payload;
-  try { payload = JSON.parse(metadataRaw); }
-  catch { throw new Error("Réponse catalogue de l'ancienne API non JSON."); }
-  if (!upstream.ok || !payload || !payload.groups || typeof payload.groups !== "object") {
-    throw new Error("Catalogue metadata HTTP " + upstream.status + " ou format inattendu.");
-  }
-  const capturedAt = new Date().toISOString(), uniqueCards = new Map();
-  for (const [groupName, groupCards] of Object.entries(payload.groups)) {
-    if (!Array.isArray(groupCards)) continue;
-    for (const card of groupCards) {
-      const id = card.eaId ?? card.id;
-      if (id === null || id === undefined || !/^\d+$/.test(String(id))) continue;
+
+  const feed = await fetchFutggSnapshot(env);
+  const capturedAt = new Date().toISOString();
+  const uniqueCards = new Map();
+  let page = Math.max(1, Math.floor(Number(startPage) || 1));
+  let total = null;
+  let pagesFetched = 0;
+  let nextPage = null;
+
+  while (pagesFetched < maxPages) {
+    const upstreamUrl = "https://fc27-trading-api.internal/prices?dataset=player-prices-ps5&page=" + page;
+    const upstream = await env.OLD_API.fetch(upstreamUrl);
+    const raw = await upstream.text();
+    let payload;
+    try { payload = JSON.parse(raw); }
+    catch { throw new Error("Réponse catalogue page " + page + " non JSON."); }
+
+    if (!upstream.ok || Number(payload?.code) !== 200 || !payload?.data) {
+      throw new Error("Catalogue page " + page + " HTTP " + upstream.status + " ou code API invalide.");
+    }
+
+    // Nouveau format API : { code: 200, data: { data: [...], next, currentPage, total } }
+    const pageCards = Array.isArray(payload.data?.data)
+      ? payload.data.data
+      : Array.isArray(payload.data)
+        ? payload.data
+        : Array.isArray(payload.cards)
+          ? payload.cards
+          : [];
+
+    if (!pageCards.length) {
+      if (page === 1) throw new Error("Catalogue vide : aucune carte reçue page 1.");
+      nextPage = null;
+      break;
+    }
+
+    total = num(payload.data?.total, total);
+    const currentPage = num(payload.data?.currentPage, page);
+    for (const card of pageCards) {
+      const id = card?.eaId ?? card?.id;
+      if (id === null || id === undefined || !/^\\d+$/.test(String(id))) continue;
+      const rarity = card.rarityName || card.cardType || "Unknown";
       uniqueCards.set(String(id), {
-        id: String(id), name: String(card.name || card.commonName || "Carte inconnue"),
-        rating: num(card.rating), rarityId: num(card.rarityId),
-        rarityName: card.rarityName ? String(card.rarityName) : null,
-        groupName: String(card.group || groupName)
+        id: String(id),
+        name: String(card.commonName || card.name || card.cardName || "Carte inconnue"),
+        rating: num(card.overall ?? card.rating),
+        rarityId: num(card.rarityId ?? card.rarityEaId),
+        rarityName: String(rarity),
+        groupName: String(card.group || rarity),
+        position: card.position ? String(card.position) : null,
+        league: card.league?.name ? String(card.league.name) : null,
+        nation: card.nation?.name ? String(card.nation.name) : null
       });
     }
+
+    pagesFetched++;
+    const apiNext = payload.data?.next;
+    nextPage = apiNext === null || apiNext === undefined || apiNext === false
+      ? null
+      : Number(apiNext);
+    if (!Number.isFinite(nextPage) || nextPage <= currentPage) {
+      nextPage = total !== null && currentPage * pageCards.length < total
+        ? currentPage + 1
+        : null;
+    }
+    if (nextPage === null) break;
+    page = nextPage;
   }
+
   const cards = [...uniqueCards.values()];
-  if (cards.length < 500) throw new Error("Catalogue metadata rejeté : moins de 500 cartes valides.");
+  if (!cards.length) throw new Error("Aucune carte valide reçue dans les pages catalogue.");
   const matched = cards.filter(card => feed.priceByEaId.has(card.id));
-  if (matched.length < 500) throw new Error("Correspondance EA ID insuffisante entre le catalogue (" +
-    cards.length + ") et FUT.GG (" + matched.length + "). Aucune écriture effectuée.");
   const statements = [];
+
   for (const card of cards) {
     statements.push(env.DB.prepare(`
-      INSERT INTO cards (card_id, name, rating, card_type, platform, rarity_id, rarity_name, source_group, last_seen_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO cards
+        (card_id, name, rating, card_type, platform, rarity_id, rarity_name, source_group,
+         position, league, nation, last_seen_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(card_id) DO UPDATE SET
         name = excluded.name,
         rating = COALESCE(excluded.rating, cards.rating),
+        card_type = COALESCE(excluded.card_type, cards.card_type),
         rarity_id = COALESCE(excluded.rarity_id, cards.rarity_id),
         rarity_name = COALESCE(excluded.rarity_name, cards.rarity_name),
         source_group = excluded.source_group,
+        position = COALESCE(excluded.position, cards.position),
+        league = COALESCE(excluded.league, cards.league),
+        nation = COALESCE(excluded.nation, cards.nation),
         last_seen_at = excluded.last_seen_at
     `).bind(card.id, card.name, card.rating, card.rarityName, PLATFORM,
-      card.rarityId, card.rarityName, card.groupName, capturedAt));
+      card.rarityId, card.rarityName, card.groupName, card.position, card.league, card.nation, capturedAt));
+
     const price = feed.priceByEaId.get(card.id);
     if (price) statements.push(env.DB.prepare(`
       INSERT INTO price_snapshots (card_id, price, source, captured_at) VALUES (?, ?, ?, ?)
     `).bind(card.id, price, "FUT.GG PS5 Dynamic", capturedAt));
   }
-  for (let i = 0; i < statements.length; i += 80) await env.DB.batch(statements.slice(i, i + 80));
+
+  for (let i = 0; i < statements.length; i += 80) {
+    await env.DB.batch(statements.slice(i, i + 80));
+  }
+
   await env.DB.prepare(`
     INSERT INTO market_raw_snapshots (source, platform, captured_at, http_status, card_count, payload, error)
     VALUES (?, ?, ?, ?, ?, ?, NULL)
   `).bind("FUT.GG PS5 Dynamic", PLATFORM, capturedAt, 200, matched.length, feed.raw.slice(0, 1000000)).run();
+
   return {
-    ok: true, version: VERSION, source: "FUT.GG PS5 Dynamic", catalogueSource: "FC27 Trading API V1",
-    datasetVersion: feed.version, dataset: feed.dataset, saved: true,
-    catalogueCards: cards.length, matchedCards: matched.length,
-    pricedCardsInFeed: feed.pricedCount, priceSnapshots: matched.length,
+    ok: true, version: VERSION, source: "FUT.GG PS5 Dynamic",
+    catalogueSource: "FC27 Trading API V1", datasetVersion: feed.version,
+    dataset: feed.dataset, saved: true,
+    pagesFetched, startPage, nextPage,
+    catalogueCardsReceived: cards.length, matchedCards: matched.length,
+    pricedCardsInFeed: feed.pricedCount,
+    priceSnapshots: matched.length,
+    totalCatalogueReported: total,
+    complete: nextPage === null,
+    instruction: nextPage === null ? "Catalogue terminé." : "Relancer /v2/collect?page=" + nextPage,
     statusCounts: feed.statusCounts, capturedAt
   };
 }
@@ -1919,7 +1980,7 @@ export default {
 
       if (url.pathname === "/v2/collect") {
 
-        return json(await collectMarket(env));
+        const startPage = Math.max(1, Math.floor(num(url.searchParams.get("page"), 1)));\n        return json(await collectMarket(env, startPage, 35));
 
       }
 
