@@ -131,23 +131,17 @@ async function loadRadar(){
   const selected=[...document.querySelectorAll(".strategy-check:checked")].map(x=>x.value);
   if(!selected.length){radarCards=[];$("signals").textContent="0";$("connection").textContent="Coche au moins une tactique pour lancer le radar.";renderRadar();return;}
   const minProfit=Math.max(0,Number($("minprofit").value)||0);
-  const strategyUrls=(selected.length===5?["all"]:selected).map(key=>"/v2/radar-pro?strategy="+encodeURIComponent(key)+"&minProfit="+minProfit);
-  const [health,analytics,results,diagnostics]=await Promise.all([api("/v2/health"),api("/v2/analytics"),Promise.all(strategyUrls.map(api)),api("/v2/radar-diagnostics")]);
-  const merged=new Map();
-  for(let i=0;i<results.length;i++){
-   for(const card of (results[i].cards||[])){
-    const id=String(card.card_id),prior=merged.get(id),item=card.bestStrategy||{};
-    const strategies=prior?[...(prior.strategies||[]),item]:[item];
-    const rank=b=>b==="opportunity_to_verify"?3:b==="watchlist"?2:b==="avoid"?1:0;
-    if(!prior||rank(card.bucket)>rank(prior.bucket))merged.set(id,{...card,strategies,bestStrategy:item});
-    else prior.strategies=strategies;
-   }
-  }
-  radarCards=[...merged.values()].map(card=>({...card,strategies:[...new Map((card.strategies||[]).filter(x=>x.key).map(x=>[x.key,x])).values()]}));
+  const strategy=selected.length===5?"all":selected.join(",");
+  const [health,analytics,result,diagnostics]=await Promise.all([
+   api("/v2/health"),api("/v2/analytics"),
+   api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit),
+   api("/v2/radar-diagnostics")
+  ]);
+  radarCards=result.cards||[];
   $("catalogue").textContent=fmt(health.cards);$("priced").textContent=fmt(analytics.totals?.futggCardsWithPrices);
-  $("signals").textContent=fmt(radarCards.filter(c=>c.bucket==="opportunity_to_verify").length);
+  $("signals").textContent=fmt(result.opportunitiesToVerify);
   const hist=diagnostics.summary||{},historyNote=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0)===0?"Historique encore trop court : "+fmt(hist.oneObservation)+" cartes ont 1 relevé, "+fmt(hist.twoToSeven)+" en ont 2 à 7.":"Historique en cours de constitution.";
-  $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(radarCards.length)+' cartes uniques · '+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
+  $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(result.count)+' cartes analysées · '+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
  }catch(e){$("connection").innerHTML='<span class="bad">Erreur de connexion :</span> '+esc(e.message);$("radarcards").innerHTML='<div class="empty">Le radar n’a pas pu charger les données.</div>';}
  finally{$("reload").disabled=false;renderRadar();}
 }
