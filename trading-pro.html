@@ -183,10 +183,10 @@ async function loadRadar(){
 }
 
 const clubMatches={};
-function normalizeClubName(value){return String(value||"").toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\s+\\d{1,2}\\s*$/,"").replace(/[^a-z0-9]/g,"");}
+function normalizeClubName(value){return String(value||"").toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+\d{1,2}\s*$/,"").replace(/[^a-z0-9]/g,"");}
 async function searchClubCard(id){
  const p=clubPlayers.find(x=>x.id===id);if(!p)return;
- const name=String(p.name||"").replace(/\\s+\\d{1,2}\\s*$/,"").trim();
+ const name=String(p.name||"").replace(/\s+\d{1,2}\s*$/,"").trim();
  if(!name){alert("Nom de carte manquant.");return;}
  try{
   const result=await api("/v2/cards?search="+encodeURIComponent(name)+"&limit=100");
