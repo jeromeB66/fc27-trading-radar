@@ -1740,18 +1740,26 @@ async function getRadarV2(url, env) {
         }));
     }
     if (!matchingStrategies.length) continue;
+    const isProvisional = matchingStrategies.some(item => item.provisional === true);
     const hardRiskFlags = (trade.riskFlags || []).filter(flag =>
       !["history_not_usable", "price_not_fresh"].includes(flag)
     );
     const blocked = !trade.valid || hardRiskFlags.length > 0;
-    const bucket = blocked ? "avoid" :
+    // Une carte provisoire reste strictement en surveillance, même si le calcul
+    // de prix semble valide : l'historique ne permet pas encore un signal.
+    const bucket = isProvisional ? "watchlist" : blocked ? "avoid" :
       trade.referenceTargetReached ? "opportunity_to_verify" : "watchlist";
+    if (isProvisional) {
+      trade.provisional = true;
+      trade.buyableNow = false;
+    }
 
     cards.push({
       ...card, profile, strategies: matchingStrategies,
       bestStrategy: matchingStrategies[0], trade, bucket,
-      marketStatus: profile.freshness === "fresh" && profile.historyStatus === "usable"
-        ? "reference_fresh_verify_in_game" : "reference_history_building",
+      marketStatus: isProvisional ? "reference_history_building" :
+        profile.freshness === "fresh" && profile.historyStatus === "usable"
+          ? "reference_fresh_verify_in_game" : "reference_history_building",
       priceSource: "FUT.GG PS5 Dynamic",
       priceIsLiveListing: false,
       tradeable: "not_verified"
