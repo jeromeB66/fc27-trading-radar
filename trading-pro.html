@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>FC27 Trading Pro — PS5</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#0e1929;--line:#29384e;--txt:#edf3fb;--muted:#9aabc1;--green:#42d392;--yellow:#f4c95d;--red:#ff7777;--blue:#77b7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#12213a,var(--bg) 58%);color:var(--txt);font:15px system-ui}main{max-width:1180px;margin:auto;padding:16px 13px 50px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}.brand{font-size:21px;font-weight:850;letter-spacing:.2px}.brand span{color:var(--green)}.sub{font-size:12px;color:var(--muted);margin-top:3px}
+nav{display:flex;gap:7px;overflow:auto;padding:4px 0 12px}nav button{white-space:nowrap;background:var(--panel);border:1px solid var(--line);color:var(--muted)}nav button.active{background:#1b614f;color:white;border-color:#1b8c6b}
+button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px solid var(--line);border-radius:9px;padding:10px}button{cursor:pointer;background:#1d6b55;border:0;font-weight:700}button.secondary{background:#26364b;border:1px solid #3a4d66}button.danger{background:#542d37;border:1px solid #75404c}button:disabled{opacity:.5}
+.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:21px;margin-top:4px;font-variant-numeric:tabular-nums}
+h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px;line-height:1.5}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.toolbar>*{flex:1;min-width:125px}.toolbar input{width:100%}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.metric{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}.metric small{display:block;color:var(--muted);font-size:11px}.metric b{display:block;font-size:18px;margin-top:3px}.good{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}.blue{color:var(--blue)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.cardtop{display:flex;justify-content:space-between;gap:8px}.name{font-weight:800}.tag{font-size:11px;color:var(--yellow);border:1px solid var(--line);border-radius:30px;padding:3px 7px;white-space:nowrap}
+.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}.field input,.field select{width:100%}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-size:11px}.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+.notice{background:#0b1525;border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;color:var(--muted);font-size:12px;line-height:1.5}.hidden{display:none!important}
+@media(max-width:700px){main{padding:12px 9px 36px}.stats{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}.formgrid{grid-template-columns:repeat(2,1fr)}.brand{font-size:19px}.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:390px){.formgrid{grid-template-columns:1fr}.metric b{font-size:16px}}
+</style></head>
+<body><main>
+<header><div><div class="brand">FC27 <span>TRADING PRO</span></div><div class="sub">PS5 · Achat-revente · Taxe EA 5 % · Version de développement</div></div><button id="reload" class="secondary">↻ Actualiser</button></header>
+<nav><button class="active" data-tab="radar">Radar</button><button data-tab="journal">Mes trades</button><button data-tab="calculator">Calculateur</button></nav>
+<section id="radar">
+ <div class="stats">
+  <div class="stat"><small>Cartes catalogue</small><strong id="catalogue">—</strong></div>
+  <div class="stat"><small>Cartes avec prix</small><strong id="priced">—</strong></div>
+  <div class="stat"><small>Signaux à vérifier</small><strong id="signals">—</strong></div>
+  <div class="stat"><small>Capital engagé</small><strong id="capital">—</strong></div>
+ </div>
+ <div class="panel"><h2>Mon radar</h2>
+  <div class="toolbar">
+   <select id="strategy"><option value="all">Toutes les tactiques</option><option value="easy_lazy">Easy Lazy</option><option value="millionaire">Millionnaire</option><option value="avion">Avion</option><option value="icons">Icons</option><option value="specials">Spéciales</option></select>
+   <select id="signal"><option value="all">Tous les signaux</option><option value="opportunity_to_verify">Seuil atteint</option><option value="watchlist">À surveiller</option><option value="avoid">Écarter</option></select>
+   <input id="budget" type="number" min="0" value="340000" aria-label="Budget crédits" placeholder="Budget">
+   <input id="minprofit" type="number" min="0" value="1000" aria-label="Bénéfice minimum" placeholder="Bénéfice min.">
+   <input id="query" placeholder="Rechercher une carte…" aria-label="Rechercher une carte">
+  </div>
+  <div class="notice" id="connection">Connexion au moteur de prix de référence…</div>
+  <div id="radarcards" class="cards"><div class="empty">Chargement…</div></div>
+  <div class="hint" style="margin-top:9px">Les prix FUT.GG sont des références PS5, pas les annonces en direct. Chaque seuil doit être vérifié sur le marché du jeu avant achat. Aucun achat automatique.</div>
+ </div>
+</section>
+<section id="journal" class="hidden">
+ <div class="stats">
+  <div class="stat"><small>Cartes en stock</small><strong id="openCount">0</strong></div>
+  <div class="stat"><small>Crédits investis</small><strong id="invested">0</strong></div>
+  <div class="stat"><small>Bénéfices encaissés</small><strong id="realized">0</strong></div>
+  <div class="stat"><small>Trades clôturés</small><strong id="closedCount">0</strong></div>
+ </div>
+ <div class="panel"><h2>Enregistrer une opération</h2>
+  <div class="formgrid">
+   <div class="field"><label>Nom de la carte</label><input id="tradeName" placeholder="Ex. joueur / carte"></div>
+   <div class="field"><label>Tactique</label><select id="tradeStrategy"><option>Easy Lazy</option><option>Millionnaire</option><option>Avion</option><option>Sniping</option><option>Flipping</option><option>Investissement</option><option>Autre</option></select></div>
+   <div class="field"><label>Prix d'achat unitaire</label><input id="buyPrice" type="number" min="1" placeholder="Prix payé"></div>
+   <div class="field"><label>Quantité</label><input id="quantity" type="number" min="1" value="1"></div>
+   <div class="field"><label>Prix de vente unitaire (si vendu)</label><input id="sellPrice" type="number" min="0" placeholder="Laisser vide si en stock"></div>
+   <div class="field"><label>Date d'achat</label><input id="buyDate" type="date"></div>
+  </div>
+  <div class="actions"><button id="addTrade">Ajouter au journal</button></div>
+  <div class="notice">Le journal est actuellement sauvegardé sur cet appareil uniquement (stockage local du navigateur). Il ne se synchronise pas encore entre plusieurs appareils.</div>
+ </div>
+ <div class="panel"><h2>Historique de mes opérations</h2><div id="tradeList" class="tablewrap"></div></div>
+</section>
+<section id="calculator" class="hidden">
+ <div class="panel"><h2>Calculateur achat / revente</h2>
+  <div class="formgrid">
+   <div class="field"><label>Prix de revente envisagé</label><input id="calcSell" type="number" min="1" value="10000"></div>
+   <div class="field"><label>Bénéfice net souhaité</label><input id="calcProfit" type="number" min="0" value="1000"></div>
+   <div class="field"><label>Marge minimale (%)</label><input id="calcMargin" type="number" min="0" step=".5" value="3"></div>
+  </div>
+  <div class="grid" style="margin-top:12px">
+   <div class="metric"><small>Taxe EA (5 %)</small><b id="calcTax">—</b></div>
+   <div class="metric"><small>Revente après taxe</small><b id="calcNet">—</b></div>
+   <div class="metric"><small>Prix maximum d'achat</small><b class="good" id="calcMax">—</b></div>
+   <div class="metric"><small>Bénéfice net estimé</small><b class="good" id="calcGain">—</b></div>
+   <div class="metric"><small>Prix d'équilibre</small><b id="calcBreak">—</b></div>
+   <div class="metric"><small>Marge au prix max.</small><b id="calcMarginOut">—</b></div>
+  </div>
+  <div class="notice">Calcul théorique après taxe EA. Vérifie les paliers de prix, le prix réellement vendu et les éventuels frais avant de valider une opération.</div>
+ </div>
+</section>
+<footer class="sub">FC27 Trading Pro · prototype sur Worker de test · aucune connexion à la production.</footer>
+</main>
+<script>
+const API="https://fc27-market-radar-test.jeromeblay.workers.dev";
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n||0).toLocaleString("fr-FR",{maximumFractionDigits:0});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let radarCards=[];
+let trades=[];
+try{trades=JSON.parse(localStorage.getItem("fc27_trading_pro_trades")||"[]");if(!Array.isArray(trades))trades=[]}catch{trades=[]}
+function saveTrades(){localStorage.setItem("fc27_trading_pro_trades",JSON.stringify(trades));}
+function showTab(tab){document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));if(tab==="journal")renderTrades();}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+async function api(path){const r=await fetch(API+path,{cache:"no-store"});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Erreur API");return d;}
+function signalLabel(c){return c.bucket==="opportunity_to_verify"?"SEUIL ATTEINT · À CONTRÔLER":c.bucket==="avoid"?"ÉCARTER · RISQUE":"SURVEILLER";}
+function renderRadar(){
+ const q=$("query").value.toLowerCase().trim(),bucket=$("signal").value,budget=Number($("budget").value)||Infinity;
+ const list=radarCards.filter(c=>(c.name||"").toLowerCase().includes(q)&&(bucket==="all"||c.bucket===bucket)&&(!c.trade?.valid||Number(c.trade.maxBuy)<=budget));
+ $("radarcards").innerHTML=list.length?list.map(c=>{
+  const t=c.trade||{},p=c.profile||{},best=c.bestStrategy||{};
+  const canVerify=c.bucket==="opportunity_to_verify";
+  return '<article class="card"><div class="cardtop"><div><div class="name">'+esc(c.name)+'</div><div class="sub">'+esc(c.rarity_name||c.source_group||"Carte")+" · "+esc(best.label||"Stratégie")+'</div></div><span class="tag">'+signalLabel(c)+'</span></div><div class="grid" style="margin-top:10px"><div class="metric"><small>Référence PS5</small><b>'+fmt(p.currentPrice)+'</b></div><div class="metric"><small>Revente cible</small><b>'+fmt(t.sellTarget)+'</b></div><div class="metric"><small>Achat maximum</small><b class="good">'+fmt(t.maxBuy)+'</b></div><div class="metric"><small>Gain net estimé</small><b class="good">'+fmt(t.profitAtMaxBuy)+'</b></div></div><div class="sub">Score '+fmt(best.score)+'/100 · Historique '+fmt(p.usedObservations)+' relevés · '+esc(p.freshness||"donnée inconnue")+'</div><div class="sub">'+(canVerify?"Le seuil de référence est atteint : contrôle les annonces PS5.":"Pas de déclenchement d'achat automatique.")+'</div></article>';
+ }).join(""):'<div class="empty">Aucune carte exploitable avec les données et filtres actuels. Cela ne signifie pas qu’il n’existe aucune bonne affaire sur le marché en jeu.</div>';
+}
+async function loadRadar(){
+ $("reload").disabled=true;$("connection").textContent="Actualisation des données…";
+ try{
+  const strategy=$("strategy").value,minProfit=Math.max(0,Number($("minprofit").value)||0);
+  const [h,a,r,d]=await Promise.all([api("/v2/health"),api("/v2/analytics"),api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit),api("/v2/radar-diagnostics")]);
+  radarCards=r.cards||[];$("catalogue").textContent=fmt(h.cards);$("priced").textContent=fmt(a.totals?.futggCardsWithPrices);$("signals").textContent=fmt(r.opportunitiesToVerify);
+  const hist=d.summary||{};const historyNote=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0)===0?"Historique encore trop court : "+fmt(hist.oneObservation)+" cartes ont 1 relevé, "+fmt(hist.twoToSeven)+" en ont 2 à 7.":"Historique en cours de constitution.";
+  $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(r.count)+' cartes analysées · '+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
+  renderRadar();
+ }catch(e){$("connection").innerHTML='<span class="bad">Erreur de connexion :</span> '+esc(e.message);$("radarcards").innerHTML='<div class="empty">Le radar n’a pas pu charger les données.</div>';}
+ finally{$("reload").disabled=false;}
+}
+function renderTrades(){
+ const open=trades.filter(t=>!t.sellPrice),closed=trades.filter(t=>t.sellPrice);
+ const invested=open.reduce((s,t)=>s+t.buyPrice*t.quantity,0);
+ const realized=closed.reduce((s,t)=>s+(Math.floor(t.sellPrice*.95)-t.buyPrice)*t.quantity,0);
+ $("openCount").textContent=fmt(open.reduce((s,t)=>s+t.quantity,0));$("invested").textContent=fmt(invested);
+ $("realized").textContent=(realized>=0?"+":"")+fmt(realized);$("closedCount").textContent=fmt(closed.length);
+ $("capital").textContent=fmt(invested);
+ $("tradeList").innerHTML=trades.length?'<table><thead><tr><th>Carte</th><th>Tactique</th><th>Achat</th><th>Qté</th><th>Vente</th><th>Résultat net</th><th>État</th><th></th></tr></thead><tbody>'+trades.map(t=>{
+  const gain=t.sellPrice?Math.floor(t.sellPrice*.95-t.buyPrice)*t.quantity:null;
+  return '<tr><td>'+esc(t.name)+'</td><td>'+esc(t.strategy)+'</td><td>'+fmt(t.buyPrice)+'</td><td>'+fmt(t.quantity)+'</td><td>'+(t.sellPrice?fmt(t.sellPrice):"—")+'</td><td class="'+(gain===null?"":gain>=0?"good":"bad")+'">'+(gain===null?"—":(gain>=0?"+":"")+fmt(gain))+'</td><td>'+(t.sellPrice?"Vendu":"En stock")+'</td><td>'+(t.sellPrice?'':'<button class="secondary" data-sell="'+esc(t.id)+'">Enregistrer vente</button> ')+'<button class="danger" data-delete="'+esc(t.id)+'">Supprimer</button></td></tr>';
+ }).join("")+'</tbody></table>':'<div class="empty">Aucune opération enregistrée. Ajoute ton premier achat ci-dessus.</div>';
+ document.querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>{trades=trades.filter(t=>t.id!==b.dataset.delete);saveTrades();renderTrades();}));
+ document.querySelectorAll("[data-sell]").forEach(b=>b.addEventListener("click",()=>{const t=trades.find(x=>x.id===b.dataset.sell);if(!t)return;const raw=prompt("Prix de vente unitaire réellement obtenu ?");if(raw===null)return;const price=Number(raw);if(!Number.isFinite(price)||price<=0){alert("Prix invalide.");return;}t.sellPrice=price;t.sellDate=new Date().toISOString().slice(0,10);saveTrades();renderTrades();}));
+}
+$("addTrade").addEventListener("click",()=>{
+ const name=$("tradeName").value.trim(),buyPrice=Number($("buyPrice").value),quantity=Math.floor(Number($("quantity").value)||1),sellRaw=$("sellPrice").value,sellPrice=sellRaw===""?null:Number(sellRaw);
+ if(!name||!Number.isFinite(buyPrice)||buyPrice<=0||quantity<1||(sellPrice!==null&&(!Number.isFinite(sellPrice)||sellPrice<=0))){alert("Renseigne au minimum la carte, le prix d'achat et une quantité valide.");return;}
+ trades.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),name,strategy:$("tradeStrategy").value,buyPrice,quantity,sellPrice,buyDate:$("buyDate").value||new Date().toISOString().slice(0,10)});
+ saveTrades();["tradeName","buyPrice","sellPrice"].forEach(id=>$(id).value="");$("quantity").value="1";renderTrades();
+});
+function calc(){
+ const sell=Number($("calcSell").value),wanted=Math.max(0,Number($("calcProfit").value)||0),margin=Math.max(0,Number($("calcMargin").value)||0);
+ if(!Number.isFinite(sell)||sell<=0){["calcTax","calcNet","calcMax","calcGain","calcBreak","calcMarginOut"].forEach(id=>$(id).textContent="—");return;}
+ const tax=Math.ceil(sell*.05),net=Math.floor(sell*.95),byMargin=Math.floor(net/(1+margin/100)),byProfit=net-wanted,max=Math.max(0,Math.min(byMargin,byProfit)),gain=net-max;
+ $("calcTax").textContent=fmt(tax);$("calcNet").textContent=fmt(net);$("calcMax").textContent=fmt(max);$("calcGain").textContent=fmt(gain);$("calcBreak").textContent=fmt(net);$("calcMarginOut").textContent=max>0?(gain/max*100).toFixed(1)+" %":"—";
+}
+["calcSell","calcProfit","calcMargin"].forEach(id=>$(id).addEventListener("input",calc));
+["query","budget","signal"].forEach(id=>$(id).addEventListener("input",renderRadar));
+["strategy","minprofit"].forEach(id=>$(id).addEventListener("change",loadRadar));
+$("reload").addEventListener("click",loadRadar);
+$("buyDate").value=new Date().toISOString().slice(0,10);calc();renderTrades();loadRadar();
+</script></body></html>
