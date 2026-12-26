@@ -101,8 +101,20 @@ function renderRadar(){
  $("radarcards").innerHTML=list.length?list.map(c=>{
   const t=c.trade||{},p=c.profile||{},best=c.bestStrategy||{};
   const canVerify=c.bucket==="opportunity_to_verify";
-  return '<article class="card"><div class="cardtop"><div><div class="name">'+esc(c.name)+'</div><div class="sub">'+esc(c.rarity_name||c.source_group||"Carte")+" · "+esc(best.label||"Stratégie")+'</div></div><span class="tag">'+signalLabel(c)+'</span></div><div class="grid" style="margin-top:10px"><div class="metric"><small>Référence PS5</small><b>'+fmt(p.currentPrice)+'</b></div><div class="metric"><small>Revente cible</small><b>'+fmt(t.sellTarget)+'</b></div><div class="metric"><small>Achat maximum</small><b class="good">'+fmt(t.maxBuy)+'</b></div><div class="metric"><small>Gain net estimé</small><b class="good">'+fmt(t.profitAtMaxBuy)+'</b></div></div><div class="sub">Score '+fmt(best.score)+'/100 · Historique '+fmt(p.usedObservations)+' relevés · '+esc(p.freshness||"donnée inconnue")+'</div><div class="sub">'+(canVerify?"Le seuil de référence est atteint : contrôle les annonces PS5.":"Pas de déclenchement d'achat automatique.")+'</div></article>';
+  return '<article class="card"><div class="cardtop"><div><div class="name">'+esc(c.name)+'</div><div class="sub">'+esc(c.rarity_name||c.source_group||"Carte")+" · "+esc(best.label||"Stratégie")+'</div></div><span class="tag">'+signalLabel(c)+'</span></div><div class="grid" style="margin-top:10px"><div class="metric"><small>Référence PS5</small><b>'+fmt(p.currentPrice)+'</b></div><div class="metric"><small>Revente cible</small><b>'+fmt(t.sellTarget)+'</b></div><div class="metric"><small>Achat maximum</small><b class="good">'+fmt(t.maxBuy)+'</b></div><div class="metric"><small>Gain net estimé</small><b class="good">'+fmt(t.profitAtMaxBuy)+'</b></div></div><div class="sub">Score '+fmt(best.score)+'/100 · Historique '+fmt(p.usedObservations)+' relevés · '+esc(p.freshness||"donnée inconnue")+'</div><div class="sub">'+(canVerify?"Le seuil de référence est atteint : contrôle les annonces PS5.":"Pas de déclenchement d'achat automatique.")+'</div><div class="actions"><button class="secondary" data-quick-buy="'+esc(c.card_id)+'">Préparer dans mon journal</button></div></article>';
  }).join(""):'<div class="empty">Aucune carte exploitable avec les données et filtres actuels. Cela ne signifie pas qu’il n’existe aucune bonne affaire sur le marché en jeu.</div>';
+
+ document.querySelectorAll("[data-quick-buy]").forEach(b=>b.addEventListener("click",()=>{
+  const card=radarCards.find(x=>String(x.card_id)===b.dataset.quickBuy);if(!card)return;
+  $("tradeName").value=card.name||"";
+  $("buyPrice").value=card.trade?.maxBuy||"";
+  $("quantity").value="1";
+  const key=card.bestStrategy?.key;
+  const labels={easy_lazy:"Easy Lazy",millionaire:"Millionnaire",avion:"Avion",icons:"Investissement",specials:"Flipping"};
+  if(labels[key])$("tradeStrategy").value=labels[key];
+  showTab("journal");
+  $("buyPrice").focus();
+ }));
 }
 async function loadRadar(){
  $("reload").disabled=true;$("connection").textContent="Actualisation des données…";
