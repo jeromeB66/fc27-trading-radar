@@ -1711,12 +1711,35 @@ async function getRadarV2(url, env) {
       { rarityName: card.rarity_name, group: card.source_group },
       profile
     );
-    const matchingStrategies = strategies.filter(
+    let matchingStrategies = strategies.filter(
       item => strategyFilter === "all" || item.key === strategyFilter
     );
-    if (!matchingStrategies.length) continue;
 
     const trade = v2BuildTradeTargets(profile, minProfit);
+
+    // Mode de démarrage : rendre visibles les cartes avec au moins 2 relevés
+    // même si elles n'ont pas encore atteint le minimum d'une stratégie.
+    // Elles restent en surveillance et ne peuvent pas devenir des signaux d'achat.
+    if (!matchingStrategies.length && history.length >= 2 && trade.valid) {
+      const provisionalKeys = strategyFilter === "all"
+        ? ["avion"]
+        : [strategyFilter];
+      matchingStrategies = provisionalKeys
+        .filter(key => V2_STRATEGIES[key])
+        .filter(key => key !== "icons" || v2GetCardCategory({
+          rarityName: card.rarity_name, group: card.source_group
+        }) === "icons")
+        .filter(key => key !== "specials" || v2GetCardCategory({
+          rarityName: card.rarity_name, group: card.source_group
+        }) === "specials")
+        .map(key => ({
+          key,
+          label: V2_STRATEGIES[key].label + " · en formation",
+          score: 0,
+          provisional: true
+        }));
+    }
+    if (!matchingStrategies.length) continue;
     const hardRiskFlags = (trade.riskFlags || []).filter(flag =>
       !["history_not_usable", "price_not_fresh"].includes(flag)
     );
