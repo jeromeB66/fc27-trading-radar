@@ -558,9 +558,16 @@ function v2EvaluateStrategy(card, profile) {
 
     if (profile?.latestIsAnomaly) continue;
 
-    const reference = profile?.recentMedian;
-
+    const variation6h = profile?.variation6h;
     const variation24h = profile?.variation24h;
+
+    // Avoid promoting cards in an uncontrolled short-term sell-off.
+    if (
+      (Number.isFinite(variation6h) && variation6h <= -25) ||
+      (Number.isFinite(variation24h) && variation24h <= -30)
+    ) continue;
+
+    const reference = profile?.recentMedian;
 
     if (
 
@@ -617,6 +624,16 @@ function v2EvaluateStrategy(card, profile) {
       score += Math.min(10, variation24h);
 
     }
+
+    if (Number.isFinite(variation6h) && variation6h < -5) {
+      score -= Math.min(25, Math.abs(variation6h) * 0.8);
+    }
+
+    if (Number.isFinite(variation24h) && variation24h < -8) {
+      score -= Math.min(25, Math.abs(variation24h) * 0.6);
+    }
+
+    if (profile.historyStatus !== "usable") score -= 15;
 
     if (volatility !== null && volatility < 3) {
 
@@ -773,76 +790,64 @@ function v2CalculateTrade(sellTarget, desiredProfit = 0) {
 
 function v2BuildTradeTargets(profile, desiredProfit = 0) {
 
-  const sellTarget = Number(
-
-    profile?.recentMedian
-
-  );
-
-  if (
-
-    !Number.isFinite(sellTarget) ||
-
-    sellTarget <= 0
-
-  ) {
-
-    return {
-
-      valid: false,
-
-      reason: "missing_reference_price"
-
-    };
-
-  }
-
-  const trade = v2CalculateTrade(
-
-    sellTarget,
-
-    desiredProfit
-
-  );
-
-  if (!trade.valid) return trade;
-
+  const recentMedian = Number(profile?.recentMedian);
+  const weeklyMedian = Number(profile?.weeklyMedian);
   const currentPrice = Number(profile?.currentPrice);
-
   const hasCurrentPrice = Number.isFinite(currentPrice) && currentPrice > 0;
 
+  if (!Number.isFinite(recentMedian) || recentMedian <= 0) {
+    return { valid: false, reason: "missing_reference_price" };
+  }
+
+  // Conservative exit reference: never assume a return to a higher weekly
+  // level when the recent market is already trading below it.
+  const referencePrice = Number.isFinite(weeklyMedian) && weeklyMedian > 0
+    ? Math.min(recentMedian, weeklyMedian)
+    : recentMedian;
+
+  const drop6h = Number(profile?.variation6h);
+  const drop24h = Number(profile?.variation24h);
+  const penalty6h = Number.isFinite(drop6h) ? clamp(-drop6h * 0.20, 0, 8) : 0;
+  const penalty24h = Number.isFinite(drop24h) ? clamp(-drop24h * 0.35, 0, 12) : 0;
+  const trendPenalty = Math.min(18, penalty6h + penalty24h);
+  const sellTarget = Math.max(1, Math.floor(referencePrice * (1 - trendPenalty / 100)));
+
+  const trade = v2CalculateTrade(sellTarget, desiredProfit);
+  if (!trade.valid) return trade;
+
   const estimatedProfitAtCurrentPrice = hasCurrentPrice
-
     ? trade.netAfterTax - currentPrice
-
     : null;
 
-  const buyableNow = hasCurrentPrice &&
+  const riskFlags = [];
+  if (profile?.latestIsAnomaly) riskFlags.push("latest_price_anomaly");
+  if (profile?.historyStatus !== "usable") riskFlags.push("history_not_usable");
+  if (profile?.freshness !== "fresh") riskFlags.push("price_not_fresh");
+  if (Number.isFinite(drop6h) && drop6h <= -12) riskFlags.push("sharp_6h_drop");
+  if (Number.isFinite(drop24h) && drop24h <= -18) riskFlags.push("sharp_24h_drop");
 
-    estimatedProfitAtCurrentPrice >= trade.desiredProfit;
+  const riskBlocked = riskFlags.length > 0;
+  const buyableNow = hasCurrentPrice &&
+    estimatedProfitAtCurrentPrice >= trade.desiredProfit &&
+    !riskBlocked;
 
   return {
-
     ...trade,
-
+    referencePrice: Math.floor(referencePrice),
+    trendPenaltyPercent: Number(trendPenalty.toFixed(2)),
     currentPrice: hasCurrentPrice ? Math.floor(currentPrice) : null,
-
     estimatedProfitAtCurrentPrice,
-
+    riskLevel: riskFlags.length >= 2 ? "high" : riskFlags.length === 1 ? "medium" : "low",
+    riskFlags,
     buyableNow,
-
     opportunityStatus: !hasCurrentPrice
-
       ? "missing_current_price"
-
-      : buyableNow
-
-        ? "potentially_profitable_verify_ps5"
-
-        : "not_profitable_at_current_price"
-
+      : riskBlocked
+        ? "blocked_by_market_risk"
+        : buyableNow
+          ? "potentially_profitable_verify_ps5"
+          : "not_profitable_at_current_price"
   };
-
 }
 function analyse(history) {
 
