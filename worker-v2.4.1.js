@@ -1291,8 +1291,11 @@ async function collectMarket(env, startPage = 1, maxPages = 20) {
     throw new Error("Catalogue incomplet ou invalide : " + cards.length + " cartes reçues. Aucune écriture effectuée.");
   }
   const matched = cards.filter(card => feed.priceByEaId.has(card.id));
-  if (matched.length < 500) {
-    throw new Error("Correspondance EA ID insuffisante : " + matched.length + " cartes tarifées sur " + cards.length + ". Aucune écriture effectuée.");
+  // Le catalogue est la source de référence des fiches : une carte reste importable
+  // même si le flux PS5 ne fournit pas encore de prix pour son EA ID.
+  // Les snapshots de prix ne sont écrits que pour les correspondances réelles.
+  if (matched.length === 0) {
+    throw new Error("Aucune correspondance EA ID tarifée sur " + cards.length + " cartes. Aucune écriture effectuée.");
   }
   const statements = [];
 
