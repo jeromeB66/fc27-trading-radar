@@ -715,11 +715,17 @@ function v2CalculateTrade(sellTarget, desiredProfit = 0) {
 
   );
 
+  // With a zero user floor, require at least 1 credit of net profit.
+
+  // This avoids presenting a break-even purchase as a profitable trade.
+
+  const effectiveProfit = Math.max(1, Math.ceil(profitWanted));
+
   const maxBuy = Math.max(
 
     0,
 
-    netAfterTax - Math.ceil(profitWanted)
+    netAfterTax - effectiveProfit
 
   );
 
@@ -743,7 +749,7 @@ function v2CalculateTrade(sellTarget, desiredProfit = 0) {
 
     breakEven,
 
-    desiredProfit: Math.ceil(profitWanted),
+    desiredProfit: effectiveProfit,
 
     maxBuy,
 
@@ -791,13 +797,51 @@ function v2BuildTradeTargets(profile, desiredProfit = 0) {
 
   }
 
-  return v2CalculateTrade(
+  const trade = v2CalculateTrade(
 
     sellTarget,
 
     desiredProfit
 
   );
+
+  if (!trade.valid) return trade;
+
+  const currentPrice = Number(profile?.currentPrice);
+
+  const hasCurrentPrice = Number.isFinite(currentPrice) && currentPrice > 0;
+
+  const estimatedProfitAtCurrentPrice = hasCurrentPrice
+
+    ? trade.netAfterTax - currentPrice
+
+    : null;
+
+  const buyableNow = hasCurrentPrice &&
+
+    estimatedProfitAtCurrentPrice >= trade.desiredProfit;
+
+  return {
+
+    ...trade,
+
+    currentPrice: hasCurrentPrice ? Math.floor(currentPrice) : null,
+
+    estimatedProfitAtCurrentPrice,
+
+    buyableNow,
+
+    opportunityStatus: !hasCurrentPrice
+
+      ? "missing_current_price"
+
+      : buyableNow
+
+        ? "potentially_profitable_verify_ps5"
+
+        : "not_profitable_at_current_price"
+
+  };
 
 }
 function analyse(history) {
@@ -1883,11 +1927,23 @@ async function getRadarV2(url, env) {
 
   }
 
-  cards.sort((a, b) =>
+  cards.sort((a, b) => {
 
-    b.bestStrategy.score - a.bestStrategy.score
+    const aBuyable = a.trade?.buyableNow === true ? 1 : 0;
 
-  );
+    const bBuyable = b.trade?.buyableNow === true ? 1 : 0;
+
+    if (aBuyable !== bBuyable) return bBuyable - aBuyable;
+
+    const aProfit = Number(a.trade?.estimatedProfitAtCurrentPrice ?? -Infinity);
+
+    const bProfit = Number(b.trade?.estimatedProfitAtCurrentPrice ?? -Infinity);
+
+    if (aProfit !== bProfit) return bProfit - aProfit;
+
+    return b.bestStrategy.score - a.bestStrategy.score;
+
+  });
 
   return {
 
