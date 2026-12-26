@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.4.6";
+const VERSION = "2.4.7";
 
 const PLATFORM = "PS5";
 
@@ -1670,8 +1670,12 @@ async function getRadar(url, env) {
 
 async function getRadarV2(url, env) {
   const strategyFilter = url.searchParams.get("strategy") || "all";
-  const allowedStrategies = ["all", "easy_lazy", "millionaire", "avion", "icons", "specials"];
-  if (!allowedStrategies.includes(strategyFilter)) return { ok: false, error: "Strategie inconnue." };
+  const allowedStrategies = ["easy_lazy", "millionaire", "avion", "icons", "specials"];
+  const strategyFilters = strategyFilter === "all" ? ["all"] : [...new Set(strategyFilter.split(",").filter(Boolean))];
+  if (!strategyFilters.length || strategyFilters.some(key => key !== "all" && !allowedStrategies.includes(key)) ||
+      (strategyFilters.includes("all") && strategyFilters.length > 1)) {
+    return { ok: false, error: "Strategie inconnue." };
+  }
   const minProfitValue = Number(url.searchParams.get("minProfit") || 0);
   const minProfit = Number.isFinite(minProfitValue) ? Math.max(0, minProfitValue) : 0;
 
@@ -1712,7 +1716,7 @@ async function getRadarV2(url, env) {
       profile
     );
     let matchingStrategies = strategies.filter(
-      item => strategyFilter === "all" || item.key === strategyFilter
+      item => strategyFilters.includes("all") || strategyFilters.includes(item.key)
     );
 
     const trade = v2BuildTradeTargets(profile, minProfit);
@@ -1721,9 +1725,9 @@ async function getRadarV2(url, env) {
     // même si elles n'ont pas encore atteint le minimum d'une stratégie.
     // Elles restent en surveillance et ne peuvent pas devenir des signaux d'achat.
     if (!matchingStrategies.length && history.length >= 2 && trade.valid) {
-      const provisionalKeys = strategyFilter === "all"
+      const provisionalKeys = strategyFilters.includes("all")
         ? ["avion"]
-        : [strategyFilter];
+        : strategyFilters;
       matchingStrategies = provisionalKeys
         .filter(key => V2_STRATEGIES[key])
         .filter(key => key !== "icons" || v2GetCardCategory({
