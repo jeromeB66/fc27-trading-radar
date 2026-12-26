@@ -35,7 +35,7 @@ button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px 
 <body><main>
 <header class="top">
  <div><h1>FC27 Market Radar <span class="pill">V2.5 · PS5</span></h1><div class="muted">Prix publiés FUT.GG · taxe EA 5 % · calcul net achat / revente</div></div>
- <div class="toolbar" style="margin:0"><button id="refresh">↻ Actualiser</button><button id="collect" class="secondary">Collecter maintenant</button></div>
+ <div class="toolbar" style="margin:0"><button id="refresh">↻ Actualiser</button></div>
 </header>
 <section class="stats">
  <div class="stat"><small>Cartes catalogue</small><strong id="total">—</strong></div>
@@ -79,7 +79,7 @@ button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px 
    <option value="avoid">Écarter — risque / données</option>
   </select>
   <label class="muted">Bénéfice net min. <input id="profit" type="number" min="0" step="250" value="1000" style="width:115px"></label>
-  <label class="muted">Budget <input id="budget" type="number" min="0" step="1000" placeholder="Illimité" style="width:125px"></label>
+  <label class="muted">Budget <input id="budget" type="number" min="0" step="1000" value="340000" style="width:125px"></label>
   <select id="sort"><option value="signal">Meilleur signal</option><option value="profit">Meilleur bénéfice estimé</option><option value="score">Meilleur score</option><option value="maxbuy">Achat max. le plus bas</option><option value="price">Prix référence croissant</option></select>
  </div>
  <div class="tablewrap"><table>
@@ -137,35 +137,29 @@ async function refresh(){
  $("refresh").disabled=true;$("status").textContent="Chargement des données…";
  try{
   const strategy=$("strategy").value,profit=Math.max(0,Number($("profit").value)||0);
-  const [health,analytics,radar]=await Promise.all([
+  const [health,analytics,radar,diagnostics]=await Promise.all([
    get("/v2/health"),get("/v2/analytics"),
-   get("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+encodeURIComponent(profit))
+   get("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+encodeURIComponent(profit)),
+   get("/v2/radar-diagnostics")
   ]);
   cards=radar.cards||[];
   $("total").textContent=fmt(health.cards);
   $("priced").textContent=fmt(analytics.totals?.futggCardsWithPrices);
   $("opps").textContent=fmt(radar.opportunitiesToVerify);
   $("updated").textContent=date(analytics.totals?.lastFutggPriceUpdate);
+  const hist=diagnostics.summary||{};
+  const noHistory=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0)===0;
   $("status").innerHTML="<span class='good'>Worker de test connecté.</span> Source : FUT.GG PS5 Dynamic. "+
    fmt(radar.count)+" cartes analysées · "+fmt(radar.opportunitiesToVerify)+" seuil(s) à vérifier · "+
    fmt(radar.watchlist)+" à surveiller · "+fmt(radar.blocked)+" écartées. "+
+   (radar.count===0&&noHistory?"<div class='warn' style='margin-top:8px'>Historique en construction : "+fmt(hist.oneObservation)+" cartes ont 1 relevé et "+fmt(hist.twoToSeven)+" en ont 2 à 7. Le radar attend au moins 8 relevés pour la première stratégie ; aucun signal fiable n’est encore possible.</div>":"")+
+   "<div class='muted' style='margin-top:6px'>Historique FUT.GG : "+fmt(hist.totalSnapshots)+" relevés · dernière mise à jour "+date(hist.lastUpdate)+" · budget affiché : 340 000 crédits par défaut.</div>"+
    esc(radar.warning||"");
   render();
  }catch(e){$("status").innerHTML="<span class='bad'>Erreur :</span> "+esc(e.message)+" — aucune conclusion d'achat ne doit être tirée."}
  finally{$("refresh").disabled=false}
 }
-async function collect(){
- $("collect").disabled=true;$("status").textContent="Collecte FUT.GG + catalogue en cours…";
- try{
-  const r=await get("/v2/collect");
-  $("status").textContent="Collecte terminée : "+fmt(r.catalogueCards)+" cartes catalogue, "+
-   fmt(r.matchedCards)+" correspondances prix FUT.GG. Actualisation du radar…";
-  await refresh();
- }catch(e){$("status").innerHTML="<span class='bad'>Collecte échouée :</span> "+esc(e.message)}
- finally{$("collect").disabled=false}
-}
 $("refresh").addEventListener("click",refresh);
-$("collect").addEventListener("click",collect);
 ["search","bucket","budget","sort"].forEach(id=>$(id).addEventListener("input",render));
 ["strategy","profit"].forEach(id=>$(id).addEventListener("change",refresh));
 refresh();
