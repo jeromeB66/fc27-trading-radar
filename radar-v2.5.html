@@ -16,7 +16,20 @@ button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px 
 .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:1120px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--muted);position:sticky;top:0;background:var(--panel)}
 .good{color:var(--green);font-weight:700}.warn{color:var(--yellow);font-weight:700}.bad{color:var(--red);font-weight:700}.pill{border:1px solid var(--line);border-radius:99px;padding:3px 8px;font-size:12px;color:var(--yellow)}
 .status{background:#0b1525;border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}.empty{text-align:center;padding:22px;color:var(--muted)}
-@media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}main{padding:14px 10px}.top h1{font-size:20px}}
+.strategy-guide{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.strategy-guide article{background:#0b1525;border:1px solid var(--line);border-radius:11px;padding:11px}
+.strategy-guide b{display:block;margin-bottom:5px}.strategy-guide p{margin:0;color:var(--muted);font-size:12px;line-height:1.4}
+.mobile-cards{display:none;gap:10px}
+.trade-card{background:#0b1525;border:1px solid var(--line);border-radius:13px;padding:13px}
+.trade-card-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.trade-card-name{font-weight:750;font-size:16px}.trade-card-meta{color:var(--muted);font-size:12px;margin-top:3px}
+.trade-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.trade-metric{background:#121d2e;border-radius:9px;padding:9px;min-width:0}
+.trade-metric small{display:block;color:var(--muted);font-size:11px}.trade-metric strong{display:block;font-size:17px;margin-top:3px;overflow-wrap:anywhere}
+.trade-card-foot{font-size:12px;color:var(--muted);line-height:1.5}
+.trade-card .signal{font-size:11px;font-weight:750;line-height:1.4;text-align:right}
+@media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}main{padding:14px 10px}.top h1{font-size:20px}.strategy-guide{grid-template-columns:repeat(2,minmax(0,1fr))}.tablewrap table{display:none}.mobile-cards{display:grid}.toolbar select{min-width:0;flex:1}.toolbar label{flex:1}.toolbar label input{max-width:100%}}
+@media(max-width:420px){.strategy-guide{grid-template-columns:1fr 1fr}.stat strong{font-size:18px}.trade-card-grid{gap:7px}.trade-metric strong{font-size:15px}}
 </style>
 </head>
 <body><main>
@@ -30,6 +43,17 @@ button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px 
  <div class="stat"><small>Cartes analysées</small><strong id="count">—</strong></div>
  <div class="stat"><small>Seuil atteint à vérifier</small><strong id="opps">—</strong></div>
  <div class="stat"><small>Dernière collecte PS5</small><strong id="updated">—</strong></div>
+</section>
+<section class="panel">
+ <h2>Choisir sa tactique</h2>
+ <div class="strategy-guide">
+  <article><b>Easy Lazy</b><p>Décote plus marquée, rythme tranquille. À privilégier pour commencer.</p></article>
+  <article><b>Millionnaire</b><p>Recherche de marges nettes intéressantes. Vérifier la revente réelle.</p></article>
+  <article><b>Avion</b><p>Variations rapides et rebonds possibles. Plus volatile, à surveiller.</p></article>
+  <article><b>Icons</b><p>Analyse réservée aux cartes Icon. Marché parfois moins liquide.</p></article>
+  <article><b>Spéciales</b><p>Cartes spéciales et mouvements liés à leur disponibilité.</p></article>
+ </div>
+ <div class="hint" style="margin-top:10px">Conseil de départ : concentre-toi sur Easy Lazy et Millionnaire. N'engage pas tout ton budget sur une seule carte.</div>
 </section>
 <section class="panel">
  <h2>Règle de lecture — importante</h2>
@@ -61,10 +85,10 @@ button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px 
  <div class="tablewrap"><table>
   <thead><tr><th>Carte</th><th>Prix réf. PS5</th><th>Revente cible</th><th>Net après taxe</th><th>Achat max.</th><th>Bénéfice net à l'achat max.</th><th>Écart au seuil</th><th>Score</th><th>Historique</th><th>Signal</th></tr></thead>
   <tbody id="rows"></tbody>
- </table><div id="empty" class="empty" hidden>Aucune carte ne correspond aux filtres.</div></div>
+ </table><div id="mobileCards" class="mobile-cards"></div><div id="empty" class="empty" hidden>Aucune carte ne correspond aux filtres.</div></div>
  <div class="hint">Le bénéfice net à l'achat maximum est calculé après les 5 % de taxe EA. Le « prix référence » n'est jamais assimilé à un achat immédiat.</div>
 </section>
-<footer class="muted">FC27 Market Radar V2.5 · Worker de test uniquement · aucun achat automatique.</footer>
+<footer class="muted">FC27 Market Radar · Version de test · prix de référence FUT.GG PS5, annonces à confirmer en jeu · aucun achat automatique.</footer>
 </main>
 <script>
 const API="https://fc27-market-radar-test.jeromeblay.workers.dev";
@@ -96,6 +120,15 @@ function render(){
    "<td>"+fmt(t.referenceTargetGap)+"</td><td>"+fmt(c.bestStrategy?.score)+"</td>"+
    "<td>"+esc(history)+(flags?"<div class='bad'>"+esc(flags)+"</div>":"")+"</td>"+
    "<td class='"+sig.cls+"'>"+sig.label+"</td></tr>";
+ }).join("");
+ $("mobileCards").innerHTML=list.map(c=>{
+  const t=c.trade||{},p=c.profile||{},sig=signal(c);
+  const hist=(p.historyStatus||"inconnu")+" · "+fmt(p.usedObservations)+" relevés · "+(p.freshness||"inconnu");
+  const strat=(c.bestStrategy?.label||c.bestStrategy?.key||"Stratégie");
+  const flags=(t.riskFlags||[]).join(", ");
+  return "<article class='trade-card'><div class='trade-card-head'><div><div class='trade-card-name'>"+esc(c.name)+"</div><div class='trade-card-meta'>"+esc(c.rarity_name||c.source_group||"")+" · "+esc(strat)+"</div></div><div class='signal "+sig.cls+"'>"+sig.label+"</div></div>"+
+  "<div class='trade-card-grid'><div class='trade-metric'><small>Prix de référence PS5</small><strong>"+fmt(p.currentPrice)+"</strong></div><div class='trade-metric'><small>Revente cible</small><strong>"+fmt(t.sellTarget)+"</strong></div><div class='trade-metric'><small>Achat maximum</small><strong class='good'>"+fmt(t.maxBuy)+"</strong></div><div class='trade-metric'><small>Bénéfice net estimé</small><strong class='good'>"+fmt(t.profitAtMaxBuy)+"</strong></div></div>"+
+  "<div class='trade-card-foot'>Après taxe EA de 5 % · Historique : "+esc(hist)+(flags?"<div class='bad'>Risques : "+esc(flags)+"</div>":"")+"</div></article>";
  }).join("");
  $("empty").hidden=list.length>0;
  $("count").textContent=fmt(cards.length);
