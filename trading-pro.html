@@ -140,8 +140,9 @@ async function loadRadar(){
   radarCards=result.cards||[];
   $("catalogue").textContent=fmt(health.cards);$("priced").textContent=fmt(analytics.totals?.futggCardsWithPrices);
   $("signals").textContent=fmt(result.opportunitiesToVerify);
-  const hist=diagnostics.summary||{},historyNote=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0)===0?"Historique encore trop court : "+fmt(hist.oneObservation)+" cartes ont 1 relevé, "+fmt(hist.twoToSeven)+" en ont 2 à 7.":"Historique en cours de constitution.";
-  $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(result.count)+' cartes analysées · '+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
+  const hist=diagnostics.summary||{},ready8=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0),ready12=Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0),ready24=Number(hist.twentyFourPlus||0);
+  const historyNote="Historique : "+fmt(hist.oneObservation)+" cartes à 1 relevé · "+fmt(hist.twoToSeven)+" entre 2 et 7. Seuils atteints : Avion/Spéciales "+fmt(ready8)+" · Millionnaire/Icônes "+fmt(ready12)+" · Easy Lazy "+fmt(ready24)+".";
+  $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(result.count)+' cartes analysées<br>'+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
  }catch(e){$("connection").innerHTML='<span class="bad">Erreur de connexion :</span> '+esc(e.message);$("radarcards").innerHTML='<div class="empty">Le radar n’a pas pu charger les données.</div>';}
  finally{$("reload").disabled=false;renderRadar();}
 }
