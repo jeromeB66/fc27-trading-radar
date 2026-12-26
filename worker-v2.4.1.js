@@ -1986,6 +1986,40 @@ export default {
 
       }
 
+      if (url.pathname === "/v2/catalogue-crawlora-test") {
+        if (!env.CRAWLORA_API_KEY) throw new Error("Secret CRAWLORA_API_KEY absent.");
+        const upstreamUrl = "https://api.crawlora.net/api/v1/futgg/fc27/players?page=1";
+        const upstream = await fetch(upstreamUrl, {
+          headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
+        });
+        const raw = await upstream.text();
+        let payload;
+        try { payload = JSON.parse(raw); } catch {}
+        const cards = Array.isArray(payload?.data?.data) ? payload.data.data
+          : Array.isArray(payload?.data) ? payload.data
+          : Array.isArray(payload?.cards) ? payload.cards : [];
+        const sample = cards[0] || null;
+        return json({
+          ok: upstream.ok && Number(payload?.code) === 200 && cards.length > 0,
+          httpStatus: upstream.status,
+          contentType: upstream.headers.get("content-type"),
+          payloadKeys: payload && typeof payload === "object" ? Object.keys(payload) : [],
+          dataKeys: payload?.data && typeof payload.data === "object" && !Array.isArray(payload.data) ? Object.keys(payload.data) : [],
+          pageCards: cards.length,
+          currentPage: payload?.data?.currentPage ?? null,
+          next: payload?.data?.next ?? null,
+          total: payload?.data?.total ?? null,
+          sampleKeys: sample && typeof sample === "object" ? Object.keys(sample) : [],
+          sample: sample ? {
+            eaId: sample.eaId ?? null, id: sample.id ?? null,
+            name: sample.commonName ?? sample.name ?? sample.cardName ?? null,
+            rating: sample.overall ?? sample.rating ?? null,
+            rarityName: sample.rarityName ?? null
+          } : null,
+          rawPreview: payload ? undefined : raw.slice(0, 500)
+        });
+      }
+
       if (url.pathname === "/v2/collect") {
 
         const startPage = Math.max(1, Math.floor(num(url.searchParams.get("page"), 1)));
