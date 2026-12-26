@@ -60,7 +60,7 @@ h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px
   <div class="actions"><button id="addTrade">Ajouter au journal</button></div>
   <div class="notice">Le journal est actuellement sauvegardé sur cet appareil uniquement (stockage local du navigateur). Il ne se synchronise pas encore entre plusieurs appareils.</div>
  </div>
- <div class="panel"><h2>Historique de mes opérations</h2><div id="tradeList" class="tablewrap"></div></div>
+ <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0"><h2 style="margin:0">Historique de mes opérations</h2><button id="exportTrades" class="secondary">Exporter CSV</button></div><div id="tradeList" class="tablewrap"></div></div>
 </section>
 <section id="calculator" class="hidden">
  <div class="panel"><h2>Calculateur achat / revente</h2>
@@ -97,7 +97,7 @@ async function api(path){const r=await fetch(API+path,{cache:"no-store"});const 
 function signalLabel(c){return c.bucket==="opportunity_to_verify"?"SEUIL ATTEINT · À CONTRÔLER":c.bucket==="avoid"?"ÉCARTER · RISQUE":"SURVEILLER";}
 function renderRadar(){
  const q=$("query").value.toLowerCase().trim(),bucket=$("signal").value,budget=Number($("budget").value)||Infinity;
- const list=radarCards.filter(c=>(c.name||"").toLowerCase().includes(q)&&(bucket==="all"||c.bucket===bucket)&&(!c.trade?.valid||Number(c.trade.maxBuy)<=budget));
+ const list=radarCards.filter(c=>c.trade?.valid&&(c.name||"").toLowerCase().includes(q)&&(bucket==="all"||c.bucket===bucket)&&Number(c.trade.maxBuy)<=budget);
  $("radarcards").innerHTML=list.length?list.map(c=>{
   const t=c.trade||{},p=c.profile||{},best=c.bestStrategy||{};
   const canVerify=c.bucket==="opportunity_to_verify";
@@ -136,6 +136,16 @@ $("addTrade").addEventListener("click",()=>{
  trades.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),name,strategy:$("tradeStrategy").value,buyPrice,quantity,sellPrice,buyDate:$("buyDate").value||new Date().toISOString().slice(0,10)});
  saveTrades();["tradeName","buyPrice","sellPrice"].forEach(id=>$(id).value="");$("quantity").value="1";renderTrades();
 });
+function exportTrades(){
+ if(!trades.length){alert("Aucune opération à exporter.");return;}
+ const columns=["Carte","Tactique","Prix achat unitaire","Quantité","Prix vente unitaire","Date achat","Date vente","Résultat net"];
+ const rows=trades.map(t=>[t.name,t.strategy,t.buyPrice,t.quantity,t.sellPrice??"",t.buyDate??"",t.sellDate??"",t.sellPrice?((Math.floor(t.sellPrice*.95)-t.buyPrice)*t.quantity):""]);
+ const csv=[columns,...rows].map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(";")).join("\\r\\n");
+ const blob=new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="fc27-trades.csv";a.click();URL.revokeObjectURL(url);
+}
+$("exportTrades").addEventListener("click",exportTrades);
 function calc(){
  const sell=Number($("calcSell").value),wanted=Math.max(0,Number($("calcProfit").value)||0),margin=Math.max(0,Number($("calcMargin").value)||0);
  if(!Number.isFinite(sell)||sell<=0){["calcTax","calcNet","calcMax","calcGain","calcBreak","calcMarginOut"].forEach(id=>$(id).textContent="—");return;}
