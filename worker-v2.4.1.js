@@ -698,125 +698,69 @@ function v2EvaluateStrategy(card, profile) {
 
 const V2_MARKET_TAX = 0.05;
 
-function v2CalculateTrade(sellTarget, desiredProfit = 0) {
-
+function v2CalculateTrade(sellTarget, desiredProfit = 0, requiredMarginPercent = 2) {
   const sell = Number(sellTarget);
-
   const profitWanted = Number(desiredProfit);
-
-  if (
-
-    !Number.isFinite(sell) ||
-
-    sell <= 0 ||
-
-    !Number.isFinite(profitWanted) ||
-
-    profitWanted < 0
-
-  ) {
-
-    return {
-
-      valid: false,
-
-      reason: "invalid_price"
-
-    };
-
+  const marginWanted = Number(requiredMarginPercent);
+  if (!Number.isFinite(sell) || sell <= 0 ||
+      !Number.isFinite(profitWanted) || profitWanted < 0 ||
+      !Number.isFinite(marginWanted) || marginWanted < 0) {
+    return { valid: false, reason: "invalid_price" };
   }
-
-  const netAfterTax = Math.floor(
-
-    sell * (1 - V2_MARKET_TAX)
-
-  );
-
-  // With a zero user floor, require at least 1 credit of net profit.
-
-  // This avoids presenting a break-even purchase as a profitable trade.
-
-  const effectiveProfit = Math.max(1, Math.ceil(profitWanted));
-
-  const maxBuy = Math.max(
-
-    0,
-
-    netAfterTax - effectiveProfit
-
-  );
-
-  const breakEven = Math.floor(
-
-    netAfterTax
-
-  );
-
+  const netAfterTax = Math.floor(sell * (1 - V2_MARKET_TAX));
+  const marginBuy = Math.floor(netAfterTax / (1 + marginWanted / 100));
+  const profitBuy = netAfterTax - Math.ceil(profitWanted);
+  const maxBuy = Math.max(0, Math.min(marginBuy, profitBuy));
+  const profitAtMaxBuy = netAfterTax - maxBuy;
   return {
-
     valid: true,
-
     sellTarget: Math.floor(sell),
-
     taxRate: V2_MARKET_TAX,
-
     estimatedTax: Math.ceil(sell * V2_MARKET_TAX),
-
     netAfterTax,
-
-    breakEven,
-
-    desiredProfit: effectiveProfit,
-
+    breakEven: netAfterTax,
+    desiredProfit: profitAtMaxBuy,
+    requiredMarginPercent: Number(marginWanted.toFixed(2)),
     maxBuy,
-
-    profitAtMaxBuy: netAfterTax - maxBuy,
-
+    profitAtMaxBuy,
     marginPercent: maxBuy > 0
-
-      ? Number(
-
-          (((netAfterTax - maxBuy) / maxBuy) * 100).toFixed(2)
-
-        )
-
+      ? Number((profitAtMaxBuy / maxBuy * 100).toFixed(2))
       : null,
-
     warning: "Prix indicatif : vérifier le prix réel et les paliers du marché PS5."
-
   };
-
 }
 
 function v2BuildTradeTargets(profile, desiredProfit = 0) {
-
   const recentMedian = Number(profile?.recentMedian);
   const weeklyMedian = Number(profile?.weeklyMedian);
   const currentPrice = Number(profile?.currentPrice);
   const hasCurrentPrice = Number.isFinite(currentPrice) && currentPrice > 0;
-
   if (!Number.isFinite(recentMedian) || recentMedian <= 0) {
     return { valid: false, reason: "missing_reference_price" };
   }
 
-  // Conservative exit reference: never assume a return to a higher weekly
-  // level when the recent market is already trading below it.
   const referencePrice = Number.isFinite(weeklyMedian) && weeklyMedian > 0
     ? Math.min(recentMedian, weeklyMedian)
     : recentMedian;
 
   const drop6h = Number(profile?.variation6h);
   const drop24h = Number(profile?.variation24h);
+  const drop72h = Number(profile?.variation72h);
   const penalty6h = Number.isFinite(drop6h) ? clamp(-drop6h * 0.20, 0, 8) : 0;
   const penalty24h = Number.isFinite(drop24h) ? clamp(-drop24h * 0.35, 0, 12) : 0;
-  const trendPenalty = Math.min(18, penalty6h + penalty24h);
+  const penalty72h = Number.isFinite(drop72h) ? clamp(-drop72h * 0.12, 0, 5) : 0;
+  const trendPenalty = Math.min(22, penalty6h + penalty24h + penalty72h);
   const sellTarget = Math.max(1, Math.floor(referencePrice * (1 - trendPenalty / 100)));
 
-  const trade = v2CalculateTrade(sellTarget, desiredProfit);
+  const volatility = Number(profile?.volatility);
+  const volatilityRisk = Number.isFinite(volatility) ? clamp(volatility * 0.35, 0, 5) : 3;
+  const requiredMarginPercent = 2 + volatilityRisk + clamp(trendPenalty * 0.25, 0, 5) +
+    (profile?.historyStatus === "usable" ? 0 : 3);
+  const trade = v2CalculateTrade(sellTarget, desiredProfit, requiredMarginPercent);
   if (!trade.valid) return trade;
 
   const estimatedProfitAtCurrentPrice = hasCurrentPrice
-    ? trade.netAfterTax - currentPrice
+    ? trade.netAfterTax - Math.floor(currentPrice)
     : null;
 
   const riskFlags = [];
@@ -824,11 +768,13 @@ function v2BuildTradeTargets(profile, desiredProfit = 0) {
   if (profile?.historyStatus !== "usable") riskFlags.push("history_not_usable");
   if (profile?.freshness !== "fresh") riskFlags.push("price_not_fresh");
   if (Number.isFinite(drop6h) && drop6h <= -12) riskFlags.push("sharp_6h_drop");
-  if (Number.isFinite(drop24h) && drop24h <= -18) riskFlags.push("sharp_24h_drop");
+  if (Number.isFinite(drop24h) && drop24h <= -15) riskFlags.push("sharp_24h_drop");
+  if (Number.isFinite(drop72h) && drop72h <= -22) riskFlags.push("sharp_72h_drop");
+  if (Number.isFinite(volatility) && volatility >= 10) riskFlags.push("high_volatility");
 
   const riskBlocked = riskFlags.length > 0;
   const buyableNow = hasCurrentPrice &&
-    estimatedProfitAtCurrentPrice >= trade.desiredProfit &&
+    Math.floor(currentPrice) <= trade.maxBuy &&
     !riskBlocked;
 
   return {
@@ -849,6 +795,7 @@ function v2BuildTradeTargets(profile, desiredProfit = 0) {
           : "not_profitable_at_current_price"
   };
 }
+
 function analyse(history) {
 
   const rows = Array.isArray(history)
