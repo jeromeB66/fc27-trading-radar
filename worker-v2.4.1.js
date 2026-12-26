@@ -1232,7 +1232,7 @@ async function collectMarket(env, startPage = 1, maxPages = 35) {
     const currentPage = num(payload.data?.currentPage, page);
     for (const card of pageCards) {
       const id = card?.eaId ?? card?.id;
-      if (id === null || id === undefined || !/^\\d+$/.test(String(id))) continue;
+      if (id === null || id === undefined || !/^\d+$/.test(String(id))) continue;
       const rarity = card.rarityName || card.cardType || "Unknown";
       uniqueCards.set(String(id), {
         id: String(id),
@@ -1262,8 +1262,13 @@ async function collectMarket(env, startPage = 1, maxPages = 35) {
   }
 
   const cards = [...uniqueCards.values()];
-  if (!cards.length) throw new Error("Aucune carte valide reçue dans les pages catalogue.");
+  if (cards.length < 500) {
+    throw new Error("Catalogue incomplet ou invalide : " + cards.length + " cartes reçues. Aucune écriture effectuée.");
+  }
   const matched = cards.filter(card => feed.priceByEaId.has(card.id));
+  if (matched.length < 500) {
+    throw new Error("Correspondance EA ID insuffisante : " + matched.length + " cartes tarifées sur " + cards.length + ". Aucune écriture effectuée.");
+  }
   const statements = [];
 
   for (const card of cards) {
@@ -1980,7 +1985,8 @@ export default {
 
       if (url.pathname === "/v2/collect") {
 
-        const startPage = Math.max(1, Math.floor(num(url.searchParams.get("page"), 1)));\n        return json(await collectMarket(env, startPage, 35));
+        const startPage = Math.max(1, Math.floor(num(url.searchParams.get("page"), 1)));
+        return json(await collectMarket(env, startPage, 35));
 
       }
 
