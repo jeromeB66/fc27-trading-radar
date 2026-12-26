@@ -2079,9 +2079,15 @@ if (url.pathname === "/v2/radar-pro") {
 
   async scheduled(controller, env, ctx) {
 
+    // Rotation horaire des 100 pages du catalogue : chaque groupe de 20 pages
+    // reçoit un nouveau snapshot toutes les 5 heures, au lieu de relire toujours
+    // les pages 1 à 20. Cela permet de construire l'historique pour tout le catalogue.
+    const hourSlot = Math.floor(Date.now() / 3600000);
+    const startPage = ((hourSlot % 5) * 20) + 1;
+
     ctx.waitUntil(
 
-      collectMarket(env).catch(error => {
+      collectMarket(env, startPage, 20).catch(error => {
 
         console.error("FC27 Market Radar collection error:", error);
 
