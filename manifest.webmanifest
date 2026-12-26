@@ -1,8 +1,8 @@
 {
-  "name": "FC27 Market Radar V2.5",
-  "short_name": "FC27 Radar",
-  "description": "Radar PS5 achat-revente FC 27 avec prix de référence FUT.GG et calcul net après taxe EA.",
-  "start_url": "./radar-v2.5.html",
+  "name": "FC27 Trading Pro",
+  "short_name": "FC27 Pro",
+  "description": "Application mobile de trading FC 27 PS5 : radar, journal et calculateur.",
+  "start_url": "./trading-pro.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b1220",
