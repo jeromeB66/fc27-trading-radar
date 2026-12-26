@@ -1189,7 +1189,7 @@ async function fetchFutggSnapshot(env) {
     indexEntries: deltas.length + 1, pricedCount, statusCounts, priceByEaId,
     raw: JSON.stringify(prices) };
 }
-async function collectMarket(env, startPage = 1, maxPages = 35) {
+async function collectMarket(env, startPage = 1, maxPages = 20) {
   if (!env.DB) throw new Error("Binding D1 DB absent.");
   if (!env.CRAWLORA_API_KEY) throw new Error("Secret CRAWLORA_API_KEY absent.");
 
@@ -1989,7 +1989,7 @@ export default {
       if (url.pathname === "/v2/collect") {
 
         const startPage = Math.max(1, Math.floor(num(url.searchParams.get("page"), 1)));
-        return json(await collectMarket(env, startPage, 35));
+        return json(await collectMarket(env, startPage, 20));
 
       }
 
