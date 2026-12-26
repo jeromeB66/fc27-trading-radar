@@ -182,6 +182,27 @@ async function loadRadar(){
  finally{$("reload").disabled=false;renderRadar();}
 }
 
+const clubMatches={};
+function normalizeClubName(value){return String(value||"").toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\s+\\d{1,2}\\s*$/,"").replace(/[^a-z0-9]/g,"");}
+async function searchClubCard(id){
+ const p=clubPlayers.find(x=>x.id===id);if(!p)return;
+ const name=String(p.name||"").replace(/\\s+\\d{1,2}\\s*$/,"").trim();
+ if(!name){alert("Nom de carte manquant.");return;}
+ try{
+  const result=await api("/v2/cards?search="+encodeURIComponent(name)+"&limit=100");
+  const target=normalizeClubName(name);
+  const matches=(result.cards||[]).filter(c=>normalizeClubName(c.name)===target&&(!p.rating||Number(c.rating)===Number(p.rating)));
+  if(!matches.length){alert("Aucune correspondance exacte trouvée dans le catalogue. Vérifie le nom et la note de la carte.");return;}
+  if(matches.length===1){applyClubCard(p,matches[0]);return;}
+  clubMatches[id]=matches;renderClub();
+ }catch(e){alert("Recherche impossible : "+e.message);}
+}
+function applyClubCard(player,card){
+ player.cardId=String(card.card_id);
+ if(Number(card.current_price)>0)player.marketPrice=Number(card.current_price);
+ player.catalogueUpdatedAt=card.price_updated_at||"";
+ saveClub();delete clubMatches[player.id];renderClub();
+}
 function renderClub(){
  const tradeable=clubPlayers.filter(p=>p.tradeable===true);
  const invested=clubPlayers.reduce((s,p)=>s+(Number(p.buyPrice)||0),0);
@@ -194,10 +215,12 @@ function renderClub(){
   const hasPrice=Number(p.marketPrice)>0&&Number(p.buyPrice)>0;
   const gain=hasPrice&&p.tradeable===true?Math.floor(Number(p.marketPrice)*.95)-Number(p.buyPrice):null;
   const status=p.tradeable===true?"Échangeable":p.tradeable===false?"Non échangeable":"À vérifier";
-  return '<article class="club-card"><div class="cardtop"><div><div class="name">'+esc(p.name)+(p.rating?' '+esc(p.rating):'')+'</div><div class="sub">'+status+(p.acquiredAt?' · '+esc(p.acquiredAt):'')+'</div></div><button class="danger" data-club-delete="'+esc(p.id)+'">Retirer</button></div><div class="grid"><div class="metric"><small>Achat</small><b>'+fmt(p.buyPrice)+'</b></div><div class="metric"><small>Valeur après taxe EA</small><b>'+fmt(Number(p.marketPrice)>0?Math.floor(Number(p.marketPrice)*.95):0)+'</b></div></div><div class="field" style="margin-top:8px"><label>Prix de référence actuel (crédits)</label><input type="number" min="0" value="'+esc(p.marketPrice||'')+'" data-club-price="'+esc(p.id)+'" placeholder="Saisir le prix"></div><div class="sub '+(gain===null?'':gain>=0?'good':'bad')+'" style="margin-top:7px">'+(gain===null?'Renseigne achat et prix actuel pour estimer la plus-value.':p.tradeable===true?'Plus-value nette estimée : '+(gain>=0?'+':'')+fmt(gain)+' crédits':'Carte non échangeable : aucune vente possible.')+'</div></article>';
+  return '<article class="club-card"><div class="cardtop"><div><div class="name">'+esc(p.name)+(p.rating?' '+esc(p.rating):'')+'</div><div class="sub">'+status+(p.acquiredAt?' · '+esc(p.acquiredAt):'')+'</div></div><button class="danger" data-club-delete="'+esc(p.id)+'">Retirer</button></div><div class="grid"><div class="metric"><small>Achat</small><b>'+fmt(p.buyPrice)+'</b></div><div class="metric"><small>Valeur après taxe EA</small><b>'+fmt(Number(p.marketPrice)>0?Math.floor(Number(p.marketPrice)*.95):0)+'</b></div></div><div class="field" style="margin-top:8px"><label>Prix de référence actuel (crédits)</label><input type="number" min="0" value="'+esc(p.marketPrice||'')+'" data-club-price="'+esc(p.id)+'" placeholder="Saisir le prix"></div><div class="actions"><button class="secondary" data-club-sync=""+esc(p.id)+"">Rechercher la carte dans le catalogue</button>${p.cardId?'<span class="sub">Carte liée · ID '+esc(p.cardId)+'</span>':''}</div>${clubMatches[p.id]?'<div class="field"><label>Choisir la bonne version</label><select data-club-choice="'+esc(p.id)+'">'+clubMatches[p.id].map(c=>'<option value="'+esc(c.card_id)+'">'+esc(c.name)+' · '+esc(c.rating)+' · '+fmt(c.current_price)+' crédits · ID '+esc(c.card_id)+'</option>').join('')+'</select><button class="secondary" data-club-link="'+esc(p.id)+'">Lier cette carte</button></div>':''}<div class="sub '+(gain===null?'':gain>=0?'good':'bad')+'" style="margin-top:7px">'+(gain===null?'Renseigne achat et prix actuel pour estimer la plus-value.':p.tradeable===true?'Plus-value nette estimée : '+(gain>=0?'+':'')+fmt(gain)+' crédits':'Carte non échangeable : aucune vente possible.')+'</div></article>';
  }).join(""):'<div class="empty">Aucun joueur suivi pour le moment. Ajoute un joueur ci-dessus.</div>';
  document.querySelectorAll("[data-club-delete]").forEach(b=>b.addEventListener("click",()=>{clubPlayers=clubPlayers.filter(t=>t.id!==b.dataset.clubDelete);saveClub();renderClub();}));
  document.querySelectorAll("[data-club-price]").forEach(input=>input.addEventListener("change",()=>{const p=clubPlayers.find(x=>x.id===input.dataset.clubPrice);if(!p)return;p.marketPrice=Math.max(0,Number(input.value)||0);saveClub();renderClub();}));
+ document.querySelectorAll("[data-club-sync]").forEach(b=>b.addEventListener("click",()=>searchClubCard(b.dataset.clubSync)));
+ document.querySelectorAll("[data-club-link]").forEach(b=>b.addEventListener("click",()=>{const p=clubPlayers.find(x=>x.id===b.dataset.clubLink),select=document.querySelector('[data-club-choice="'+b.dataset.clubLink+'"]');if(!p||!select)return;const card=(clubMatches[p.id]||[]).find(c=>String(c.card_id)===select.value);if(card)applyClubCard(p,card);}));
 }
 $("clubDate").value=new Date().toISOString().slice(0,10);
 $("clubAdd").addEventListener("click",()=>{
