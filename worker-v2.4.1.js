@@ -1202,7 +1202,7 @@ async function collectMarket(env, startPage = 1, maxPages = 20) {
   let nextPage = null;
 
   while (pagesFetched < maxPages) {
-    const upstreamUrl = "https://api.crawlora.net/api/v1/futgg/fc27/players?page=" + page;
+    const upstreamUrl = "https://api.crawlora.net/api/v1/futgg/fc27/players?page=" + page + "&count=100";
     const upstream = await fetch(upstreamUrl, {
       headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
     });
@@ -1988,7 +1988,7 @@ export default {
 
       if (url.pathname === "/v2/catalogue-crawlora-test") {
         if (!env.CRAWLORA_API_KEY) throw new Error("Secret CRAWLORA_API_KEY absent.");
-        const upstreamUrl = "https://api.crawlora.net/api/v1/futgg/fc27/players?page=1";
+        const upstreamUrl = "https://api.crawlora.net/api/v1/futgg/fc27/players?page=1&count=100";
         const upstream = await fetch(upstreamUrl, {
           headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
         });
