@@ -1842,6 +1842,27 @@ export default {
           sample: [...feed.priceByEaId.entries()].slice(0, 5)
         });
       }
+      if (url.pathname === "/v2/catalogue-test") {
+        const response = await env.OLD_API.fetch("https://fc27-trading-api.internal/prices?dataset=player-prices-ps5");
+        const raw = await response.text();
+        let payload;
+        try { payload = JSON.parse(raw); } catch {}
+        const groups = payload?.groups && typeof payload.groups === "object" ? payload.groups : {};
+        const groupSummary = Object.entries(groups).map(([name, cards]) => ({
+          group: name, count: Array.isArray(cards) ? cards.length : 0,
+          sample: Array.isArray(cards) && cards[0] ? {
+            keys: Object.keys(cards[0]), id: cards[0].eaId ?? cards[0].id ?? null,
+            name: cards[0].name ?? cards[0].commonName ?? null
+          } : null
+        }));
+        return json({
+          ok: response.ok, httpStatus: response.status,
+          contentType: response.headers.get("content-type"),
+          payloadKeys: payload && typeof payload === "object" ? Object.keys(payload) : [],
+          groups: groupSummary,
+          rawPreview: payload ? undefined : raw.slice(0, 500)
+        });
+      }
       if (url.pathname === "/v2/health") {
 
         const db = await env.DB.prepare(
