@@ -731,38 +731,23 @@ function v2CalculateTrade(sellTarget, desiredProfit = 0, requiredMarginPercent =
 }
 
 function v2BuildTradeTargets(profile, desiredProfit = 0) {
-  const recentMedian = Number(profile?.recentMedian);
-  const weeklyMedian = Number(profile?.weeklyMedian);
-  const currentPrice = Number(profile?.currentPrice);
-  const hasCurrentPrice = Number.isFinite(currentPrice) && currentPrice > 0;
-  if (!Number.isFinite(recentMedian) || recentMedian <= 0) {
-    return { valid: false, reason: "missing_reference_price" };
-  }
-
-  const referencePrice = Number.isFinite(weeklyMedian) && weeklyMedian > 0
-    ? Math.min(recentMedian, weeklyMedian)
-    : recentMedian;
-
-  const drop6h = Number(profile?.variation6h);
-  const drop24h = Number(profile?.variation24h);
-  const drop72h = Number(profile?.variation72h);
+  const recentMedian = Number(profile?.recentMedian), weeklyMedian = Number(profile?.weeklyMedian);
+  const currentPrice = Number(profile?.currentPrice), hasCurrentPrice = Number.isFinite(currentPrice) && currentPrice > 0;
+  if (!Number.isFinite(recentMedian) || recentMedian <= 0) return { valid: false, reason: "missing_reference_price" };
+  const referencePrice = Number.isFinite(weeklyMedian) && weeklyMedian > 0 ? Math.min(recentMedian, weeklyMedian) : recentMedian;
+  const drop6h = Number(profile?.variation6h), drop24h = Number(profile?.variation24h), drop72h = Number(profile?.variation72h);
   const penalty6h = Number.isFinite(drop6h) ? clamp(-drop6h * 0.20, 0, 8) : 0;
   const penalty24h = Number.isFinite(drop24h) ? clamp(-drop24h * 0.35, 0, 12) : 0;
   const penalty72h = Number.isFinite(drop72h) ? clamp(-drop72h * 0.12, 0, 5) : 0;
   const trendPenalty = Math.min(22, penalty6h + penalty24h + penalty72h);
   const sellTarget = Math.max(1, Math.floor(referencePrice * (1 - trendPenalty / 100)));
-
   const volatility = Number(profile?.volatility);
   const volatilityRisk = Number.isFinite(volatility) ? clamp(volatility * 0.35, 0, 5) : 3;
   const requiredMarginPercent = 2 + volatilityRisk + clamp(trendPenalty * 0.25, 0, 5) +
     (profile?.historyStatus === "usable" ? 0 : 3);
   const trade = v2CalculateTrade(sellTarget, desiredProfit, requiredMarginPercent);
   if (!trade.valid) return trade;
-
-  const estimatedProfitAtCurrentPrice = hasCurrentPrice
-    ? trade.netAfterTax - Math.floor(currentPrice)
-    : null;
-
+  const estimatedProfitAtReference = hasCurrentPrice ? trade.netAfterTax - Math.floor(currentPrice) : null;
   const riskFlags = [];
   if (profile?.latestIsAnomaly) riskFlags.push("latest_price_anomaly");
   if (profile?.historyStatus !== "usable") riskFlags.push("history_not_usable");
@@ -771,31 +756,24 @@ function v2BuildTradeTargets(profile, desiredProfit = 0) {
   if (Number.isFinite(drop24h) && drop24h <= -15) riskFlags.push("sharp_24h_drop");
   if (Number.isFinite(drop72h) && drop72h <= -22) riskFlags.push("sharp_72h_drop");
   if (Number.isFinite(volatility) && volatility >= 10) riskFlags.push("high_volatility");
-
   const riskBlocked = riskFlags.length > 0;
-  const buyableNow = hasCurrentPrice &&
-    Math.floor(currentPrice) <= trade.maxBuy &&
-    !riskBlocked;
-
+  const referenceTargetReached = hasCurrentPrice && Math.floor(currentPrice) <= trade.maxBuy && !riskBlocked;
   return {
-    ...trade,
-    referencePrice: Math.floor(referencePrice),
+    ...trade, referencePrice: Math.floor(referencePrice),
     trendPenaltyPercent: Number(trendPenalty.toFixed(2)),
     currentPrice: hasCurrentPrice ? Math.floor(currentPrice) : null,
-    estimatedProfitAtCurrentPrice,
+    estimatedProfitAtCurrentPrice: estimatedProfitAtReference,
+    estimatedProfitAtReference,
+    referenceTargetGap: hasCurrentPrice ? Math.floor(currentPrice) - trade.maxBuy : null,
+    referenceTargetReached, buyableNow: false, verifiedInGame: false,
+    priceSource: "FUT.GG PS5 Dynamic",
     riskLevel: riskFlags.length >= 2 ? "high" : riskFlags.length === 1 ? "medium" : "low",
     riskFlags,
-    buyableNow,
-    opportunityStatus: !hasCurrentPrice
-      ? "missing_current_price"
-      : riskBlocked
-        ? "blocked_by_market_risk"
-        : buyableNow
-          ? "potentially_profitable_verify_ps5"
-          : "not_profitable_at_current_price"
+    opportunityStatus: !hasCurrentPrice ? "missing_reference_price" :
+      riskBlocked ? "blocked_by_market_risk" :
+      referenceTargetReached ? "reference_target_reached_verify_in_game" : "watchlist_wait_for_target"
   };
 }
-
 function analyse(history) {
 
   const rows = Array.isArray(history)
@@ -1144,188 +1122,109 @@ const investmentScoreCapped =
 
 }
 
-async function collectMarket(env) {
-
-  if (!env.DB) throw new Error("Binding D1 DB absent.");
-
-  if (!env.OLD_API) throw new Error("Binding OLD_API absent.");
-
-  const upstream = await env.OLD_API.fetch(
-
-"https://fc27-trading-api.internal/prices?dataset=player-prices-ps5"
-
-  );
-
-  const raw = await upstream.text();
-
-  let payload;
-
-  try {
-
-    payload = JSON.parse(raw);
-
-  } catch {
-
-    throw new Error("Réponse de l'ancienne API non JSON.");
-
+async function fetchFutggSnapshot() {
+  const headers = { "Accept": "application/json", "Referer": "https://www.fut.gg/", "User-Agent": "Mozilla/5.0" };
+  const manifestResponse = await fetch("https://r2.fut.gg/27/manifest.json", { headers });
+  if (!manifestResponse.ok) throw new Error("FUT.GG manifest HTTP " + manifestResponse.status);
+  const manifest = await manifestResponse.json();
+  const version = manifest?._version, indexHash = manifest?.["player-prices-index"], pricesHash = manifest?.["player-prices-ps5-dyn"];
+  if (!version || !indexHash || !pricesHash) throw new Error("Manifest FUT.GG incomplet : index ou flux PS5 dynamique absent.");
+  const indexUrl = "https://r2.fut.gg/27/player-prices-index.v" + version + "." + indexHash + ".json";
+  const pricesUrl = "https://r2.fut.gg/27/player-prices-ps5-dyn.v" + version + "." + pricesHash + ".json";
+  const [indexResponse, pricesResponse] = await Promise.all([fetch(indexUrl, { headers }), fetch(pricesUrl, { headers })]);
+  if (!indexResponse.ok || !pricesResponse.ok) throw new Error("FUT.GG fichiers prix indisponibles (index " + indexResponse.status + ", PS5 " + pricesResponse.status + ").");
+  const [index, prices] = await Promise.all([indexResponse.json(), pricesResponse.json()]);
+  const deltas = index?.d, values = prices?.p, statuses = prices?.s, firstId = Number(index?.id0);
+  if (!Number.isSafeInteger(firstId) || firstId <= 0 || !Array.isArray(deltas) ||
+      !Array.isArray(values) || !Array.isArray(statuses) || deltas.length + 1 !== values.length ||
+      statuses.length !== values.length || values.length < 5000) {
+    throw new Error("Structure FUT.GG invalide : index, prix et statuts non alignés.");
   }
-
-  if (!upstream.ok || !payload || !payload.groups ||
-
-      typeof payload.groups !== "object") {
-
-    throw new Error("Ancienne API HTTP " + upstream.status + " ou format inattendu.");
-
-  }
-
-  const capturedAt = new Date().toISOString();
-
-  const uniqueCards = new Map();
-
-  for (const [groupName, groupCards] of Object.entries(payload.groups)) {
-
-    if (!Array.isArray(groupCards)) continue;
-
-    for (const card of groupCards) {
-
-      const id = card.eaId ?? card.id;
-
-      const price = num(card.price);
-
-      if (id === null || id === undefined || price === null || price <= 0) continue;
-
-      uniqueCards.set(String(id), {
-
-        id: String(id),
-
-        name: String(card.name || card.commonName || "Carte inconnue"),
-
-        rating: num(card.rating),
-
-        rarityId: num(card.rarityId),
-
-        rarityName: card.rarityName ? String(card.rarityName) : null,
-
-        groupName: String(card.group || groupName),
-
-        price: Math.round(price)
-
-      });
-
+  const priceByEaId = new Map(), statusCounts = {};
+  let eaId = firstId, pricedCount = 0;
+  for (let i = 0; i < values.length; i++) {
+    if (i > 0) {
+      const delta = Number(deltas[i - 1]);
+      if (!Number.isSafeInteger(delta) || delta <= 0) throw new Error("Delta EA ID FUT.GG invalide à l'index " + i + ".");
+      eaId += delta;
     }
-
+    const status = Number(statuses[i]);
+    statusCounts[status] = (statusCounts[status] || 0) + 1;
+    const price = Number(values[i]);
+    if (status === 0 && Number.isFinite(price) && price > 0) {
+      priceByEaId.set(String(eaId), Math.round(price));
+      pricedCount++;
+    }
   }
+  if (priceByEaId.size < 1000) throw new Error("Flux FUT.GG rejeté : moins de 1 000 prix PS5 échangeables valides.");
+  return { version: String(version), dataset: "player-prices-ps5-dyn",
+    indexEntries: deltas.length + 1, pricedCount, statusCounts, priceByEaId, raw: JSON.stringify(prices) };
+}
 
+async function collectMarket(env) {
+  if (!env.DB) throw new Error("Binding D1 DB absent.");
+  if (!env.OLD_API) throw new Error("Binding OLD_API absent.");
+  const [upstream, feed] = await Promise.all([
+    env.OLD_API.fetch("https://fc27-trading-api.internal/prices?dataset=player-prices-ps5"),
+    fetchFutggSnapshot()
+  ]);
+  const metadataRaw = await upstream.text();
+  let payload;
+  try { payload = JSON.parse(metadataRaw); }
+  catch { throw new Error("Réponse catalogue de l'ancienne API non JSON."); }
+  if (!upstream.ok || !payload || !payload.groups || typeof payload.groups !== "object") {
+    throw new Error("Catalogue metadata HTTP " + upstream.status + " ou format inattendu.");
+  }
+  const capturedAt = new Date().toISOString(), uniqueCards = new Map();
+  for (const [groupName, groupCards] of Object.entries(payload.groups)) {
+    if (!Array.isArray(groupCards)) continue;
+    for (const card of groupCards) {
+      const id = card.eaId ?? card.id;
+      if (id === null || id === undefined || !/^\d+$/.test(String(id))) continue;
+      uniqueCards.set(String(id), {
+        id: String(id), name: String(card.name || card.commonName || "Carte inconnue"),
+        rating: num(card.rating), rarityId: num(card.rarityId),
+        rarityName: card.rarityName ? String(card.rarityName) : null,
+        groupName: String(card.group || groupName)
+      });
+    }
+  }
   const cards = [...uniqueCards.values()];
-
+  if (cards.length < 500) throw new Error("Catalogue metadata rejeté : moins de 500 cartes valides.");
+  const matched = cards.filter(card => feed.priceByEaId.has(card.id));
+  if (matched.length < 500) throw new Error("Correspondance EA ID insuffisante entre le catalogue (" +
+    cards.length + ") et FUT.GG (" + matched.length + "). Aucune écriture effectuée.");
   const statements = [];
-
   for (const card of cards) {
-
-    statements.push(
-
-      env.DB.prepare(`
-
-        INSERT INTO cards (
-
-          card_id, name, rating, card_type, platform,
-
-          rarity_id, rarity_name, source_group, last_seen_at
-
-        )
-
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-
-        ON CONFLICT(card_id) DO UPDATE SET
-
-          name = excluded.name,
-
-          rating = COALESCE(excluded.rating, cards.rating),
-
-          rarity_id = COALESCE(excluded.rarity_id, cards.rarity_id),
-
-          rarity_name = COALESCE(excluded.rarity_name, cards.rarity_name),
-
-          source_group = excluded.source_group,
-
-          last_seen_at = excluded.last_seen_at
-
-      `).bind(
-
-        card.id, card.name, card.rating, card.rarityName, PLATFORM,
-
-        card.rarityId, card.rarityName, card.groupName, capturedAt
-
-      )
-
-    );
-
-    statements.push(
-
-      env.DB.prepare(`
-
-        INSERT INTO price_snapshots (card_id, price, source, captured_at)
-
-        VALUES (?, ?, ?, ?)
-
-      `).bind(card.id, card.price, "FC27 Trading API V1", capturedAt)
-
-    );
-
+    statements.push(env.DB.prepare(`
+      INSERT INTO cards (card_id, name, rating, card_type, platform, rarity_id, rarity_name, source_group, last_seen_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(card_id) DO UPDATE SET
+        name = excluded.name,
+        rating = COALESCE(excluded.rating, cards.rating),
+        rarity_id = COALESCE(excluded.rarity_id, cards.rarity_id),
+        rarity_name = COALESCE(excluded.rarity_name, cards.rarity_name),
+        source_group = excluded.source_group,
+        last_seen_at = excluded.last_seen_at
+    `).bind(card.id, card.name, card.rating, card.rarityName, PLATFORM,
+      card.rarityId, card.rarityName, card.groupName, capturedAt));
+    const price = feed.priceByEaId.get(card.id);
+    if (price) statements.push(env.DB.prepare(`
+      INSERT INTO price_snapshots (card_id, price, source, captured_at) VALUES (?, ?, ?, ?)
+    `).bind(card.id, price, "FUT.GG PS5 Dynamic", capturedAt));
   }
-
-  for (let i = 0; i < statements.length; i += 80) {
-
-    await env.DB.batch(statements.slice(i, i + 80));
-
-  }
-
+  for (let i = 0; i < statements.length; i += 80) await env.DB.batch(statements.slice(i, i + 80));
   await env.DB.prepare(`
-
-    INSERT INTO market_raw_snapshots (
-
-      source, platform, captured_at, http_status, card_count, payload, error
-
-    )
-
+    INSERT INTO market_raw_snapshots (source, platform, captured_at, http_status, card_count, payload, error)
     VALUES (?, ?, ?, ?, ?, ?, NULL)
-
-  `).bind(
-
-    "FC27 Trading API V1",
-
-    PLATFORM,
-
-    capturedAt,
-
-    upstream.status,
-
-    cards.length,
-
-    raw.slice(0, 1000000)
-
-  ).run();
-
+  `).bind("FUT.GG PS5 Dynamic", PLATFORM, capturedAt, 200, matched.length, feed.raw.slice(0, 1000000)).run();
   return {
-
-    ok: true,
-
-    version: VERSION,
-
-    source: "FC27 Trading API V1",
-
-    status: upstream.status,
-
-    saved: true,
-
-    cardCount: cards.length,
-
-    priceSnapshots: cards.length,
-
-    capturedAt
-
+    ok: true, version: VERSION, source: "FUT.GG PS5 Dynamic", catalogueSource: "FC27 Trading API V1",
+    datasetVersion: feed.version, dataset: feed.dataset, saved: true,
+    catalogueCards: cards.length, matchedCards: matched.length,
+    pricedCardsInFeed: feed.pricedCount, priceSnapshots: matched.length,
+    statusCounts: feed.statusCounts, capturedAt
   };
-
 }
 async function getCards(url, env) {
 
@@ -1716,209 +1615,63 @@ async function getRadar(url, env) {
 // ======================================================
 
 async function getRadarV2(url, env) {
-
-  const strategyFilter =
-
-    url.searchParams.get("strategy") || "all";
-
-  const allowedStrategies = [
-
-    "all",
-
-    "easy_lazy",
-
-    "millionaire",
-
-    "avion",
-
-    "icons",
-
-    "specials"
-
-  ];
-
-  if (!allowedStrategies.includes(strategyFilter)) {
-
-    return {
-
-      ok: false,
-
-      error: "Strategie inconnue."
-
-    };
-
-  }
-
-  const minProfit = Math.max(
-
-    0,
-
-    Number(url.searchParams.get("minProfit") || 0)
-
-  );
-
+  const strategyFilter = url.searchParams.get("strategy") || "all";
+  const allowedStrategies = ["all", "easy_lazy", "millionaire", "avion", "icons", "specials"];
+  if (!allowedStrategies.includes(strategyFilter)) return { ok: false, error: "Strategie inconnue." };
+  const minProfit = Math.max(0, Number(url.searchParams.get("minProfit") || 0));
   const result = await env.DB.prepare(`
-
-    SELECT
-
-      c.card_id,
-
-      c.name,
-
-      c.rating,
-
-      c.rarity_name,
-
-      c.source_group,
-
-      COUNT(p.id) AS observations
-
+    SELECT c.card_id, c.name, c.rating, c.rarity_name, c.source_group, COUNT(p.id) AS observations
     FROM cards c
-
-    INNER JOIN price_snapshots p
-
-      ON p.card_id = c.card_id
-
+    INNER JOIN price_snapshots p ON p.card_id = c.card_id
+      AND p.source = 'FUT.GG PS5 Dynamic'
+      AND datetime(p.captured_at) >= datetime('now', '-8 days')
     GROUP BY c.card_id
-
     HAVING COUNT(p.id) >= 2
-
   `).all();
-
   const cards = [];
-
   for (const row of result.results || []) {
-
     const historyResult = await env.DB.prepare(`
-
-      SELECT price, captured_at
-
-      FROM price_snapshots
-
+      SELECT price, captured_at FROM price_snapshots
       WHERE card_id = ?
-
+        AND source = 'FUT.GG PS5 Dynamic'
         AND datetime(captured_at) >= datetime('now', '-8 days')
-
       ORDER BY captured_at ASC
-
     `).bind(row.card_id).all();
-
-    const history = historyResult.results || [];
-
-    const profile = v2BuildMarketProfile(history);
-
-    const strategies = v2EvaluateStrategy(
-
-      {
-
-        rarityName: row.rarity_name,
-
-        group: row.source_group
-
-      },
-
-      profile
-
-    );
-
-    const matchingStrategies = strategies.filter(
-
-      item =>
-
-        strategyFilter === "all" ||
-
-        item.key === strategyFilter
-
-    );
-
+    const profile = v2BuildMarketProfile(historyResult.results || []);
+    const strategies = v2EvaluateStrategy({ rarityName: row.rarity_name, group: row.source_group }, profile);
+    const matchingStrategies = strategies.filter(item => strategyFilter === "all" || item.key === strategyFilter);
     if (!matchingStrategies.length) continue;
-
-    const trade = v2BuildTradeTargets(
-
-      profile,
-
-      minProfit
-
-    );
-
+    const trade = v2BuildTradeTargets(profile, minProfit);
+    const blocked = !trade.valid || (trade.riskFlags || []).length > 0;
+    const bucket = blocked ? "avoid" : trade.referenceTargetReached ? "opportunity_to_verify" : "watchlist";
     cards.push({
-
-      card_id: row.card_id,
-
-      name: row.name,
-
-      rating: row.rating,
-
-      rarity_name: row.rarity_name,
-
-      source_group: row.source_group,
-
-      profile,
-
-      strategies: matchingStrategies,
-
-      bestStrategy: matchingStrategies[0],
-
-      trade,
-
-      marketStatus:
-
-        profile.freshness === "fresh" &&
-
-        profile.historyStatus === "usable"
-
-          ? "verify_in_game"
-
-          : "insufficient_or_old_data",
-
-      liquidity: "unknown",
-
-      tradeable: "not_verified"
-
+      card_id: row.card_id, name: row.name, rating: row.rating,
+      rarity_name: row.rarity_name, source_group: row.source_group,
+      profile, strategies: matchingStrategies, bestStrategy: matchingStrategies[0],
+      trade, bucket,
+      marketStatus: profile.freshness === "fresh" && profile.historyStatus === "usable"
+        ? "reference_fresh_verify_in_game" : "reference_history_building",
+      priceSource: "FUT.GG PS5 Dynamic", priceIsLiveListing: false, tradeable: "not_verified"
     });
-
   }
-
+  const bucketOrder = { opportunity_to_verify: 0, watchlist: 1, avoid: 2 };
   cards.sort((a, b) => {
-
-    const aBuyable = a.trade?.buyableNow === true ? 1 : 0;
-
-    const bBuyable = b.trade?.buyableNow === true ? 1 : 0;
-
-    if (aBuyable !== bBuyable) return bBuyable - aBuyable;
-
-    const aProfit = Number(a.trade?.estimatedProfitAtCurrentPrice ?? -Infinity);
-
-    const bProfit = Number(b.trade?.estimatedProfitAtCurrentPrice ?? -Infinity);
-
+    const bucketDiff = bucketOrder[a.bucket] - bucketOrder[b.bucket];
+    if (bucketDiff) return bucketDiff;
+    const aProfit = Number(a.trade?.estimatedProfitAtReference ?? -Infinity);
+    const bProfit = Number(b.trade?.estimatedProfitAtReference ?? -Infinity);
     if (aProfit !== bProfit) return bProfit - aProfit;
-
-    return b.bestStrategy.score - a.bestStrategy.score;
-
+    return (b.bestStrategy?.score || 0) - (a.bestStrategy?.score || 0);
   });
-
   return {
-
-    ok: true,
-
-    version: VERSION,
-
-    radar: "V2",
-
-    strategy: strategyFilter,
-
-    count: cards.length,
-
-    generatedAt: new Date().toISOString(),
-
-    warning:
-
-      "Prix de reference historiques. Echangeabilite et prix de vente reels a verifier sur PS5.",
-
+    ok: true, version: VERSION, radar: "V2", strategy: strategyFilter, count: cards.length,
+    opportunitiesToVerify: cards.filter(card => card.bucket === "opportunity_to_verify").length,
+    watchlist: cards.filter(card => card.bucket === "watchlist").length,
+    blocked: cards.filter(card => card.bucket === "avoid").length,
+    generatedAt: new Date().toISOString(), source: "FUT.GG PS5 Dynamic",
+    warning: "Prix de référence publiés par FUT.GG, pas des annonces en direct. Le prix d'achat maximum est un seuil à vérifier sur le marché PS5 en jeu. Aucune carte n'est déclarée achetable automatiquement.",
     cards
-
   };
-
 }
 async function getAnalytics(env) {
 
@@ -2042,111 +1795,13 @@ export default {
 
 
       if (url.pathname === "/v2/futgg-test") {
-
-        const headers = {
-
-          "Accept": "application/json",
-
-          "Referer": "https://www.fut.gg/",
-
-          "User-Agent": "Mozilla/5.0"
-
-        };
-
-        const manifestResponse = await fetch(
-
-          "https://r2.fut.gg/27/manifest.json",
-
-          { headers }
-
-        );
-
-        if (!manifestResponse.ok) {
-
-          return json({
-
-            ok: false,
-
-            step: "manifest",
-
-            httpStatus: manifestResponse.status
-
-          });
-
-        }
-
-        const manifest = await manifestResponse.json();
-
-        const version = manifest._version;
-
-        const indexUrl =
-
-          `https://r2.fut.gg/27/player-prices-index.v${version}.${manifest["player-prices-index"]}.json`;
-
-        const pricesUrl =
-
-          `https://r2.fut.gg/27/player-prices-ps5-dyn.v${version}.${manifest["player-prices-ps5-dyn"]}.json`;
-
-        const [indexResponse, pricesResponse] = await Promise.all([
-
-          fetch(indexUrl, { headers }),
-
-          fetch(pricesUrl, { headers })
-
-        ]);
-
-        if (!indexResponse.ok || !pricesResponse.ok) {
-
-          return json({
-
-            ok: false,
-
-            step: "price_files",
-
-            indexStatus: indexResponse.status,
-
-            ps5Status: pricesResponse.status
-
-          });
-
-        }
-
-        const [index, prices] = await Promise.all([
-
-          indexResponse.json(),
-
-          pricesResponse.json()
-
-        ]);
-
-        const priceCount = Array.isArray(prices.p)
-
-          ? prices.p.filter(value => Number(value) > 0).length
-
-          : 0;
-
+        const feed = await fetchFutggSnapshot();
         return json({
-
-          ok: true,
-
-          source: "FUT.GG",
-
-          version,
-
-          indexEntries: Array.isArray(index.d) ? index.d.length + 1 : 0,
-
-          ps5Entries: Array.isArray(prices.p) ? prices.p.length : 0,
-
-          pricedCards: priceCount,
-
-          aligned: Array.isArray(index.d) &&
-
-            Array.isArray(prices.p) &&
-
-            index.d.length + 1 === prices.p.length
-
+          ok: true, source: "FUT.GG", dataset: feed.dataset, version: feed.version,
+          indexEntries: feed.indexEntries, pricedCards: feed.pricedCount,
+          statusCounts: feed.statusCounts, decoded: feed.priceByEaId.size,
+          sample: [...feed.priceByEaId.entries()].slice(0, 5)
         });
-
       }
       if (url.pathname === "/v2/health") {
 
@@ -2173,6 +1828,8 @@ export default {
           oldApiBinding: Boolean(env.OLD_API),
 
           history: "enabled",
+          radarPriceSource: "FUT.GG PS5 Dynamic",
+          priceIsLiveMarket: false,
 
           routes: [
 
