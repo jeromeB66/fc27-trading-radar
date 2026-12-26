@@ -8,6 +8,7 @@
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#0e1929;--line:#29384e;--txt:#edf3fb;--muted:#9aabc1;--green:#42d392;--yellow:#f4c95d;--red:#ff7777;--blue:#77b7ff}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#12213a,var(--bg) 58%);color:var(--txt);font:15px system-ui}main{max-width:1180px;margin:auto;padding:16px 13px 50px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}.brand{font-size:21px;font-weight:850;letter-spacing:.2px}.brand span{color:var(--green)}.sub{font-size:12px;color:var(--muted);margin-top:3px}
+.strategy-picks{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 12px;margin:10px 0;background:var(--panel);border:1px solid var(--line);border-radius:11px}.strategy-picks strong{width:100%;font-size:13px}.strategy-picks label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--txt);white-space:nowrap}.strategy-picks input{width:17px;height:17px;accent-color:var(--green);margin:0}
 nav{display:flex;gap:7px;overflow:auto;padding:4px 0 12px}nav button{white-space:nowrap;background:var(--panel);border:1px solid var(--line);color:var(--muted)}nav button.active{background:#1b614f;color:white;border-color:#1b8c6b}
 button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px solid var(--line);border-radius:9px;padding:10px}button{cursor:pointer;background:#1d6b55;border:0;font-weight:700}button.secondary{background:#26364b;border:1px solid #3a4d66}button.danger{background:#542d37;border:1px solid #75404c}button:disabled{opacity:.5}
 .panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:21px;margin-top:4px;font-variant-numeric:tabular-nums}
@@ -29,8 +30,15 @@ h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px
   <div class="stat"><small>Capital engagé</small><strong id="capital">—</strong></div>
  </div>
  <div class="panel"><h2>Mon radar</h2>
+  <div class="strategy-picks" aria-label="Choisir les tactiques du radar">
+   <strong>Tactiques à afficher</strong>
+   <label><input type="checkbox" class="strategy-check" value="easy_lazy" checked> Easy Lazy</label>
+   <label><input type="checkbox" class="strategy-check" value="millionaire" checked> Millionnaire</label>
+   <label><input type="checkbox" class="strategy-check" value="avion" checked> Avion</label>
+   <label><input type="checkbox" class="strategy-check" value="icons" checked> Icônes</label>
+   <label><input type="checkbox" class="strategy-check" value="specials" checked> Spéciales</label>
+  </div>
   <div class="toolbar">
-   <select id="strategy"><option value="all">Toutes les tactiques</option><option value="easy_lazy">Easy Lazy</option><option value="millionaire">Millionnaire</option><option value="avion">Avion</option><option value="icons">Icons</option><option value="specials">Spéciales</option></select>
    <select id="signal"><option value="all">Tous les signaux</option><option value="opportunity_to_verify">Seuil atteint</option><option value="watchlist">À surveiller</option><option value="avoid">Écarter</option></select>
    <input id="budget" type="number" min="0" value="340000" aria-label="Budget crédits" placeholder="Budget">
    <input id="minprofit" type="number" min="0" value="1000" aria-label="Bénéfice minimum" placeholder="Bénéfice min.">
@@ -120,14 +128,28 @@ function renderRadar(){
 async function loadRadar(){
  $("reload").disabled=true;$("connection").textContent="Actualisation des données…";
  try{
-  const strategy=$("strategy").value,minProfit=Math.max(0,Number($("minprofit").value)||0);
-  const [h,a,r,d]=await Promise.all([api("/v2/health"),api("/v2/analytics"),api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit),api("/v2/radar-diagnostics")]);
-  radarCards=r.cards||[];$("catalogue").textContent=fmt(h.cards);$("priced").textContent=fmt(a.totals?.futggCardsWithPrices);$("signals").textContent=fmt(r.opportunitiesToVerify);
-  const hist=d.summary||{};const historyNote=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0)===0?"Historique encore trop court : "+fmt(hist.oneObservation)+" cartes ont 1 relevé, "+fmt(hist.twoToSeven)+" en ont 2 à 7.":"Historique en cours de constitution.";
-  $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(r.count)+' cartes analysées · '+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
-  renderRadar();
+  const selected=[...document.querySelectorAll(".strategy-check:checked")].map(x=>x.value);
+  if(!selected.length){radarCards=[];$("signals").textContent="0";$("connection").textContent="Coche au moins une tactique pour lancer le radar.";renderRadar();return;}
+  const minProfit=Math.max(0,Number($("minprofit").value)||0);
+  const strategyUrls=(selected.length===5?["all"]:selected).map(key=>"/v2/radar-pro?strategy="+encodeURIComponent(key)+"&minProfit="+minProfit);
+  const [health,analytics,results,diagnostics]=await Promise.all([api("/v2/health"),api("/v2/analytics"),Promise.all(strategyUrls.map(api)),api("/v2/radar-diagnostics")]);
+  const merged=new Map();
+  for(let i=0;i<results.length;i++){
+   for(const card of (results[i].cards||[])){
+    const id=String(card.card_id),prior=merged.get(id),item=card.bestStrategy||{};
+    const strategies=prior?[...(prior.strategies||[]),item]:[item];
+    const rank=b=>b==="opportunity_to_verify"?3:b==="watchlist"?2:b==="avoid"?1:0;
+    if(!prior||rank(card.bucket)>rank(prior.bucket))merged.set(id,{...card,strategies,bestStrategy:item});
+    else prior.strategies=strategies;
+   }
+  }
+  radarCards=[...merged.values()].map(card=>({...card,strategies:[...new Map((card.strategies||[]).filter(x=>x.key).map(x=>[x.key,x])).values()]}));
+  $("catalogue").textContent=fmt(health.cards);$("priced").textContent=fmt(analytics.totals?.futggCardsWithPrices);
+  $("signals").textContent=fmt(radarCards.filter(c=>c.bucket==="opportunity_to_verify").length);
+  const hist=diagnostics.summary||{},historyNote=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0)===0?"Historique encore trop court : "+fmt(hist.oneObservation)+" cartes ont 1 relevé, "+fmt(hist.twoToSeven)+" en ont 2 à 7.":"Historique en cours de constitution.";
+  $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(radarCards.length)+' cartes uniques · '+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
  }catch(e){$("connection").innerHTML='<span class="bad">Erreur de connexion :</span> '+esc(e.message);$("radarcards").innerHTML='<div class="empty">Le radar n’a pas pu charger les données.</div>';}
- finally{$("reload").disabled=false;}
+ finally{$("reload").disabled=false;renderRadar();}
 }
 function renderTrades(){
  const open=trades.filter(t=>!t.sellPrice),closed=trades.filter(t=>t.sellPrice);
@@ -167,7 +189,7 @@ function calc(){
 }
 ["calcSell","calcProfit","calcMargin"].forEach(id=>$(id).addEventListener("input",calc));
 ["query","budget","signal"].forEach(id=>$(id).addEventListener("input",renderRadar));
-["strategy","minprofit"].forEach(id=>$(id).addEventListener("change",loadRadar));
+document.querySelectorAll(".strategy-check").forEach(el=>el.addEventListener("change",loadRadar));$("minprofit").addEventListener("change",loadRadar);
 $("reload").addEventListener("click",loadRadar);
 $("buyDate").value=new Date().toISOString().slice(0,10);calc();renderTrades();loadRadar();
 </script></body></html>
