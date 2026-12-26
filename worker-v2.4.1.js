@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.4.2";
+const VERSION = "2.4.3";
 
 const PLATFORM = "PS5";
 
@@ -1287,8 +1287,11 @@ async function collectMarket(env, startPage = 1, maxPages = 20) {
   }
 
   const cards = [...uniqueCards.values()];
-  if (cards.length < 500) {
-    throw new Error("Catalogue incomplet ou invalide : " + cards.length + " cartes reçues. Aucune écriture effectuée.");
+  // Tolérer quelques doublons/IDs invalides sur les pages, sans accepter un lot trop incomplet.
+  // Le contrôle est proportionnel au nombre de pages réellement lues (80 cartes minimum par page).
+  const minimumExpectedCards = Math.max(1, pagesFetched * 80);
+  if (pagesFetched === 0 || cards.length < minimumExpectedCards) {
+    throw new Error("Catalogue incomplet ou invalide : " + cards.length + " cartes uniques reçues sur " + pagesFetched + " page(s), minimum attendu " + minimumExpectedCards + ". Aucune écriture effectuée.");
   }
   const matched = cards.filter(card => feed.priceByEaId.has(card.id));
   // Le catalogue est la source de référence des fiches : une carte reste importable
