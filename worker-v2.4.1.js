@@ -1132,10 +1132,21 @@ async function fetchFutggSnapshot(env) {
   // never a frontend value and never stored in D1 or source control.
   if (env.CRAWLORA_API_KEY) {
     const endpoint = "https://api.crawlora.net/api/v1/futgg/fc27/prices?dataset=player-prices-ps5-dyn";
-    const response = await fetch(endpoint, {
-      headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
-    });
-    if (!response.ok) throw new Error("Crawlora FUT.GG HTTP " + response.status);
+    let response, lastStatus = 0;
+    // Crawlora peut répondre ponctuellement 503 même si le test isolé réussit.
+    // Trois tentatives au maximum, avec une courte pause, avant d'abandonner sans écrire en D1.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      response = await fetch(endpoint, {
+        headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
+      });
+      lastStatus = response.status;
+      if (response.ok) break;
+      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 3) {
+        throw new Error("Crawlora FUT.GG HTTP " + response.status + " après " + attempt + " tentative(s).");
+      }
+      await new Promise(resolve => setTimeout(resolve, attempt * 700));
+    }
+    if (!response || !response.ok) throw new Error("Crawlora FUT.GG HTTP " + lastStatus + " après 3 tentatives.");
     const envelope = await response.json();
     if (Number(envelope?.code) !== 200 || !envelope?.data || typeof envelope.data !== "object") {
       throw new Error("Réponse Crawlora FUT.GG invalide : code ou données absents.");
