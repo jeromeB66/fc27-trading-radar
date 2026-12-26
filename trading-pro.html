@@ -15,13 +15,13 @@ button,input,select{font:inherit;color:var(--txt);background:#0b1525;border:1px 
 h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px;line-height:1.5}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.toolbar>*{flex:1;min-width:125px}.toolbar input{width:100%}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.metric{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}.metric small{display:block;color:var(--muted);font-size:11px}.metric b{display:block;font-size:18px;margin-top:3px}.good{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}.blue{color:var(--blue)}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.cardtop{display:flex;justify-content:space-between;gap:8px}.name{font-weight:800}.tag{font-size:11px;color:var(--yellow);border:1px solid var(--line);border-radius:30px;padding:3px 7px;white-space:nowrap}
 .formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}.field input,.field select{width:100%}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-size:11px}.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
-.notice{background:#0b1525;border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;color:var(--muted);font-size:12px;line-height:1.5}.progress-list{display:grid;gap:9px;margin:10px 0}.progress-row{display:grid;grid-template-columns:112px 1fr 54px;gap:9px;align-items:center;font-size:12px;color:var(--muted)}.progress-track{height:8px;border-radius:20px;background:#26364b;overflow:hidden}.progress-fill{height:100%;border-radius:20px;background:var(--green);min-width:0}.progress-count{text-align:right;color:var(--txt);font-variant-numeric:tabular-nums}.hidden{display:none!important}
+.notice{background:#0b1525;border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;color:var(--muted);font-size:12px;line-height:1.5}.progress-list{display:grid;gap:9px;margin:10px 0}.progress-row{display:grid;grid-template-columns:112px 1fr 54px;gap:9px;align-items:center;font-size:12px;color:var(--muted)}.progress-track{height:8px;border-radius:20px;background:#26364b;overflow:hidden}.progress-fill{height:100%;border-radius:20px;background:var(--green);min-width:0}.progress-count{text-align:right;color:var(--txt);font-variant-numeric:tabular-nums}.club-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.club-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}.club-card input{width:100%;margin-top:5px}.club-card .cardtop{margin-bottom:8px}.club-card .actions button{flex:1}.club-import textarea{width:100%;min-height:110px;resize:vertical;background:#0b1525;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:10px;font:12px ui-monospace,monospace}.hidden{display:none!important}
 @media(max-width:700px){main{padding:12px 9px 36px}.stats{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}.formgrid{grid-template-columns:repeat(2,1fr)}.brand{font-size:19px}.grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:390px){.formgrid{grid-template-columns:1fr}.metric b{font-size:16px}}
 </style></head>
 <body><main>
 <header><div><div class="brand">FC27 <span>TRADING PRO</span></div><div class="sub">PS5 · Achat-revente · Taxe EA 5 % · Version de développement</div></div><button id="reload" class="secondary">↻ Actualiser</button></header>
-<nav><button class="active" data-tab="radar">Radar</button><button data-tab="journal">Mes trades</button><button data-tab="calculator">Calculateur</button></nav>
+<nav><button class="active" data-tab="radar">Radar</button><button data-tab="club">Mon Club</button><button data-tab="journal">Mes trades</button><button data-tab="calculator">Calculateur</button></nav>
 <section id="radar">
  <div class="stats">
   <div class="stat"><small>Cartes catalogue</small><strong id="catalogue">—</strong></div>
@@ -71,6 +71,35 @@ h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px
  </div>
  <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0;flex-wrap:wrap"><h2 style="margin:0">Historique de mes opérations</h2><button id="exportTrades" class="secondary">Exporter CSV</button><button id="backupTrades" class="secondary">Sauvegarder journal</button><button id="restoreTrades" class="secondary">Restaurer sauvegarde</button><input id="restoreFile" type="file" accept=".json,application/json" class="hidden"></div><div id="tradeList" class="tablewrap"></div><h2 style="margin-top:18px">Bilan par tactique</h2><div id="strategySummary" class="tablewrap"></div></div>
 </section>
+<section id="club" class="hidden">
+ <div class="panel"><h2>Mon Club FUT.GG</h2>
+  <div class="notice"><span class="good">Profil lié :</span> Jerome66300 · Synchronisation EA effectuée sur FUT.GG. Ouvre ton club pour consulter les données à jour. Trading Pro ne récupère pas directement les données privées de l'API EA.</div>
+  <div class="actions">
+   <a class="secondary" style="display:inline-block;text-decoration:none;padding:10px 12px;border-radius:9px;color:var(--txt)" href="https://www.fut.gg/gg-club/Jerome66300/" target="_blank" rel="noopener">Ouvrir mon club FUT.GG ↗</a>
+   <a class="secondary" style="display:inline-block;text-decoration:none;padding:10px 12px;border-radius:9px;color:var(--txt)" href="https://www.fut.gg/gg-club/Jerome66300/players/" target="_blank" rel="noopener">Voir mes joueurs ↗</a>
+  </div>
+ </div>
+ <div class="stats"><div class="stat"><small>Joueurs suivis ici</small><strong id="clubCount">0</strong></div><div class="stat"><small>Échangeables</small><strong id="clubTradeable">0</strong></div><div class="stat"><small>Valeur d'achat connue</small><strong id="clubInvested">0</strong></div><div class="stat"><small>Plus-values estimées</small><strong id="clubProfit">—</strong></div></div>
+ <div class="panel"><h2>Ajouter un joueur à mon suivi</h2>
+  <div class="formgrid">
+   <div class="field"><label>Nom du joueur / carte</label><input id="clubName" placeholder="Ex. Gerrard 91"></div>
+   <div class="field"><label>Note (facultatif)</label><input id="clubRating" type="number" min="1" max="99" placeholder="91"></div>
+   <div class="field"><label>Prix d'achat</label><input id="clubBuy" type="number" min="0" placeholder="Prix payé"></div>
+   <div class="field"><label>Prix de référence actuel</label><input id="clubMarket" type="number" min="0" placeholder="Prix FUT.GG / marché"></div>
+   <div class="field"><label>Date d'acquisition</label><input id="clubDate" type="date"></div>
+   <div class="field"><label>Statut</label><select id="clubTradeable"><option value="yes">Échangeable</option><option value="no">Non échangeable</option><option value="unknown">À vérifier</option></select></div>
+  </div>
+  <div class="actions"><button id="clubAdd">Ajouter à mon club suivi</button></div>
+  <div class="hint">Les prix sont saisis par toi : aucune annonce en direct n'est récupérée. La plus-value est calculée après la taxe EA de 5 % et uniquement pour les cartes échangeables.</div>
+ </div>
+ <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0"><h2 style="margin:0">Mes joueurs suivis</h2><button id="clubExport" class="secondary">Exporter</button><button id="clubImportToggle" class="secondary">Importer JSON</button></div>
+  <div id="clubImportArea" class="club-import hidden" style="margin:10px 0"><div class="hint">Colle une liste JSON au format indiqué ci-dessous. L'import ajoute les joueurs au suivi existant.</div>
+   <textarea id="clubImportText" placeholder='[{"name":"Gerrard","rating":91,"buyPrice":100000,"marketPrice":120000,"tradeable":true}]'></textarea><div class="actions"><button id="clubImport">Importer la liste</button></div>
+  </div>
+  <div id="clubList" class="club-list"><div class="empty">Ajoute tes premiers joueurs pour suivre leur prix d'achat et leur valeur.</div></div>
+ </div>
+ <div class="notice">Important : EA autorise actuellement l'accès direct à son API communautaire uniquement à FUT.GG, FUTBIN et FUTWIZ. Les conditions de FUT.GG interdisent aussi l'extraction automatisée de son contenu. Cette version utilise donc ton profil officiel en lien et un suivi local que tu contrôles, sans scraping ni partage de tes identifiants.</div>
+</section>
 <section id="calculator" class="hidden">
  <div class="panel"><h2>Calculateur achat / revente</h2>
   <div class="formgrid">
@@ -98,9 +127,12 @@ const fmt=n=>Number(n||0).toLocaleString("fr-FR",{maximumFractionDigits:0});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let radarCards=[];
 let trades=[];
+let clubPlayers=[];
+try{clubPlayers=JSON.parse(localStorage.getItem("fc27_trading_pro_club")||"[]");if(!Array.isArray(clubPlayers))clubPlayers=[]}catch{clubPlayers=[]}
+function saveClub(){localStorage.setItem("fc27_trading_pro_club",JSON.stringify(clubPlayers));}
 try{trades=JSON.parse(localStorage.getItem("fc27_trading_pro_trades")||"[]");if(!Array.isArray(trades))trades=[]}catch{trades=[]}
 function saveTrades(){localStorage.setItem("fc27_trading_pro_trades",JSON.stringify(trades));}
-function showTab(tab){document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));if(tab==="journal")renderTrades();}
+function showTab(tab){document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));if(tab==="journal")renderTrades();if(tab==="club")renderClub();}
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 async function api(path){const r=await fetch(API+path,{cache:"no-store"});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Erreur API");return d;}
 function signalLabel(c){return c.bucket==="opportunity_to_verify"?"SEUIL ATTEINT · À CONTRÔLER":c.bucket==="avoid"?"ÉCARTER · RISQUE":"SURVEILLER";}
@@ -149,6 +181,46 @@ async function loadRadar(){
  }catch(e){$("connection").innerHTML='<span class="bad">Erreur de connexion :</span> '+esc(e.message);$("radarcards").innerHTML='<div class="empty">Le radar n’a pas pu charger les données.</div>';}
  finally{$("reload").disabled=false;renderRadar();}
 }
+
+function renderClub(){
+ const tradeable=clubPlayers.filter(p=>p.tradeable===true);
+ const invested=clubPlayers.reduce((s,p)=>s+(Number(p.buyPrice)||0),0);
+ const profit=tradeable.filter(p=>Number(p.marketPrice)>0&&Number(p.buyPrice)>0).reduce((s,p)=>s+Math.floor(Number(p.marketPrice)*.95)-Number(p.buyPrice),0);
+ $("clubCount").textContent=fmt(clubPlayers.length);
+ $("clubTradeable").textContent=fmt(tradeable.length);
+ $("clubInvested").textContent=fmt(invested);
+ $("clubProfit").textContent=tradeable.some(p=>Number(p.marketPrice)>0&&Number(p.buyPrice)>0)?((profit>=0?"+":"")+fmt(profit)):"—";
+ $("clubList").innerHTML=clubPlayers.length?clubPlayers.map(p=>{
+  const hasPrice=Number(p.marketPrice)>0&&Number(p.buyPrice)>0;
+  const gain=hasPrice&&p.tradeable===true?Math.floor(Number(p.marketPrice)*.95)-Number(p.buyPrice):null;
+  const status=p.tradeable===true?"Échangeable":p.tradeable===false?"Non échangeable":"À vérifier";
+  return '<article class="club-card"><div class="cardtop"><div><div class="name">'+esc(p.name)+(p.rating?' '+esc(p.rating):'')+'</div><div class="sub">'+status+(p.acquiredAt?' · '+esc(p.acquiredAt):'')+'</div></div><button class="danger" data-club-delete="'+esc(p.id)+'">Retirer</button></div><div class="grid"><div class="metric"><small>Achat</small><b>'+fmt(p.buyPrice)+'</b></div><div class="metric"><small>Valeur après taxe EA</small><b>'+fmt(Number(p.marketPrice)>0?Math.floor(Number(p.marketPrice)*.95):0)+'</b></div></div><div class="field" style="margin-top:8px"><label>Prix de référence actuel (crédits)</label><input type="number" min="0" value="'+esc(p.marketPrice||'')+'" data-club-price="'+esc(p.id)+'" placeholder="Saisir le prix"></div><div class="sub '+(gain===null?'':gain>=0?'good':'bad')+'" style="margin-top:7px">'+(gain===null?'Renseigne achat et prix actuel pour estimer la plus-value.':p.tradeable===true?'Plus-value nette estimée : '+(gain>=0?'+':'')+fmt(gain)+' crédits':'Carte non échangeable : aucune vente possible.')+'</div></article>';
+ }).join(""):'<div class="empty">Aucun joueur suivi pour le moment. Ajoute un joueur ci-dessus.</div>';
+ document.querySelectorAll("[data-club-delete]").forEach(b=>b.addEventListener("click",()=>{clubPlayers=clubPlayers.filter(t=>t.id!==b.dataset.clubDelete);saveClub();renderClub();}));
+ document.querySelectorAll("[data-club-price]").forEach(input=>input.addEventListener("change",()=>{const p=clubPlayers.find(x=>x.id===input.dataset.clubPrice);if(!p)return;p.marketPrice=Math.max(0,Number(input.value)||0);saveClub();renderClub();}));
+}
+$("clubDate").value=new Date().toISOString().slice(0,10);
+$("clubAdd").addEventListener("click",()=>{
+ const name=$("clubName").value.trim(),buy=Math.max(0,Number($("clubBuy").value)||0);
+ if(!name){alert("Indique le nom du joueur.");return;}
+ const status=$("clubTradeable").value;
+ clubPlayers.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),name,rating:Number($("clubRating").value)||null,buyPrice:buy,marketPrice:Math.max(0,Number($("clubMarket").value)||0),acquiredAt:$("clubDate").value,tradeable:status==="yes"?true:status==="no"?false:null});
+ saveClub();["clubName","clubRating","clubBuy","clubMarket"].forEach(id=>$(id).value="");$("clubTradeable").value="yes";renderClub();
+});
+$("clubImportToggle").addEventListener("click",()=>$("clubImportArea").classList.toggle("hidden"));
+$("clubImport").addEventListener("click",()=>{
+ try{
+  const raw=JSON.parse($("clubImportText").value),items=Array.isArray(raw)?raw:raw.players;
+  if(!Array.isArray(items)||!items.every(p=>p&&typeof p.name==="string"))throw Error("Le JSON doit contenir une liste de joueurs avec un champ name.");
+  const imported=items.map(p=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),name:p.name,rating:Number(p.rating)||null,buyPrice:Math.max(0,Number(p.buyPrice??p.purchase_price)||0),marketPrice:Math.max(0,Number(p.marketPrice??p.market_price)||0),acquiredAt:String(p.acquiredAt??p.acquired_at??""),tradeable:p.tradeable===true||p.tradeable==="true"||p.tradeable==="yes"?true:p.tradeable===false||p.tradeable==="false"||p.tradeable==="no"?false:null}));
+  clubPlayers=[...imported,...clubPlayers];saveClub();renderClub();$("clubImportText").value="";alert(imported.length+" joueur(s) importé(s).");
+ }catch(e){alert(e.message||"Import impossible.");}
+});
+$("clubExport").addEventListener("click",()=>{
+ const blob=new Blob([JSON.stringify({format:"fc27-trading-pro-club",version:1,exportedAt:new Date().toISOString(),players:clubPlayers},null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fc27-mon-club-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+
 function renderTrades(){
  const open=trades.filter(t=>!t.sellPrice),closed=trades.filter(t=>t.sellPrice);
  const invested=open.reduce((s,t)=>s+t.buyPrice*t.quantity,0);
@@ -216,5 +288,5 @@ function calc(){
 ["query","budget","signal"].forEach(id=>$(id).addEventListener("input",renderRadar));
 document.querySelectorAll(".strategy-check").forEach(el=>el.addEventListener("change",loadRadar));$("minprofit").addEventListener("change",loadRadar);
 $("reload").addEventListener("click",loadRadar);
-$("buyDate").value=new Date().toISOString().slice(0,10);calc();renderTrades();loadRadar();
+$("buyDate").value=new Date().toISOString().slice(0,10);calc();renderTrades();renderClub();loadRadar();
 </script></body></html>
