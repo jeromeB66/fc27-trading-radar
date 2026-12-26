@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.4.3";
+const VERSION = "2.4.4";
 
 const PLATFORM = "PS5";
 
@@ -1611,125 +1611,54 @@ async function getCard(url, env) {
 }
 
 async function getRadar(url, env) {
-
   const type = url.searchParams.get("type") || "trading";
-
   if (!["trading", "investment"].includes(type)) {
-
-    return {
-
-      ok: false,
-
-      error: "Type invalide : trading ou investment."
-
-    };
-
+    return { ok: false, error: "Type invalide : trading ou investment." };
   }
 
+  // Une seule lecture D1 pour toutes les cartes : évite une requête par carte.
   const result = await env.DB.prepare(`
-
     SELECT
-
-      c.card_id,
-
-      c.name,
-
-      c.rating,
-
-      c.rarity_name,
-
-      c.position,
-
-      c.league,
-
-      c.nation,
-
-      COUNT(p.id) AS observations,
-
-      MIN(p.id) AS first_id,
-
-      MAX(p.id) AS last_id
-
+      c.card_id, c.name, c.rating, c.rarity_name, c.position, c.league, c.nation,
+      p.price, p.captured_at
     FROM cards c
-
     INNER JOIN price_snapshots p ON p.card_id = c.card_id
-
-    GROUP BY c.card_id
-
-    HAVING COUNT(p.id) >= 2
-
+    ORDER BY c.card_id ASC, p.id ASC
   `).all();
 
-  const cards = [];
-
+  const histories = new Map();
   for (const row of result.results || []) {
+    let entry = histories.get(row.card_id);
+    if (!entry) {
+      entry = {
+        card: {
+          card_id: row.card_id, name: row.name, rating: row.rating,
+          rarity_name: row.rarity_name, position: row.position,
+          league: row.league, nation: row.nation
+        },
+        history: []
+      };
+      histories.set(row.card_id, entry);
+    }
+    entry.history.push({ price: row.price, captured_at: row.captured_at });
+  }
 
-    const historyResult = await env.DB.prepare(`
-
-      SELECT price, captured_at
-
-      FROM price_snapshots
-
-      WHERE card_id = ?
-
-      ORDER BY id ASC
-
-    `).bind(row.card_id).all();
-
-    const analysis = analyse(historyResult.results || []);
-
-    const score = type === "trading"
-
-      ? analysis.tradingScore
-
-      : analysis.investmentScore;
-
+  const cards = [];
+  for (const { card, history } of histories.values()) {
+    if (history.length < 2) continue;
+    const analysis = analyse(history);
+    const score = type === "trading" ? analysis.tradingScore : analysis.investmentScore;
     if (score === null) continue;
-
-    cards.push({
-
-      card_id: row.card_id,
-
-      name: row.name,
-
-      rating: row.rating,
-
-      rarity_name: row.rarity_name,
-
-      position: row.position,
-
-      league: row.league,
-
-      nation: row.nation,
-
-      ...analysis,
-
-      score,
-
-      radarType: type
-
-    });
-
+    cards.push({ ...card, ...analysis, score, radarType: type });
   }
 
   cards.sort((a, b) => b.score - a.score);
-
   return {
-
-    ok: true,
-
-    type,
-
-    count: cards.length,
-
+    ok: true, type, count: cards.length,
     message: "Classement calculé à partir de l'historique disponible. Scores indicatifs.",
-
     cards
-
   };
-
 }
-
 
 // ======================================================
 
@@ -1744,46 +1673,68 @@ async function getRadarV2(url, env) {
   const allowedStrategies = ["all", "easy_lazy", "millionaire", "avion", "icons", "specials"];
   if (!allowedStrategies.includes(strategyFilter)) return { ok: false, error: "Strategie inconnue." };
   const minProfitValue = Number(url.searchParams.get("minProfit") || 0);
-
   const minProfit = Number.isFinite(minProfitValue) ? Math.max(0, minProfitValue) : 0;
+
+  // Lecture groupée de l'historique récent : 1 requête D1 au lieu d'une requête par carte.
   const result = await env.DB.prepare(`
-    SELECT c.card_id, c.name, c.rating, c.rarity_name, c.source_group, COUNT(p.id) AS observations
+    SELECT
+      c.card_id, c.name, c.rating, c.rarity_name, c.source_group,
+      p.price, p.captured_at
     FROM cards c
     INNER JOIN price_snapshots p ON p.card_id = c.card_id
       AND p.source = 'FUT.GG PS5 Dynamic'
       AND datetime(p.captured_at) >= datetime('now', '-8 days')
-    GROUP BY c.card_id
-    HAVING COUNT(p.id) >= 2
+    ORDER BY c.card_id ASC, p.captured_at ASC, p.id ASC
   `).all();
-  const cards = [];
+
+  const histories = new Map();
   for (const row of result.results || []) {
-    const historyResult = await env.DB.prepare(`
-      SELECT price, captured_at FROM price_snapshots
-      WHERE card_id = ?
-        AND source = 'FUT.GG PS5 Dynamic'
-        AND datetime(captured_at) >= datetime('now', '-8 days')
-      ORDER BY captured_at ASC
-    `).bind(row.card_id).all();
-    const profile = v2BuildMarketProfile(historyResult.results || []);
-    const strategies = v2EvaluateStrategy({ rarityName: row.rarity_name, group: row.source_group }, profile);
-    const matchingStrategies = strategies.filter(item => strategyFilter === "all" || item.key === strategyFilter);
+    let entry = histories.get(row.card_id);
+    if (!entry) {
+      entry = {
+        card: {
+          card_id: row.card_id, name: row.name, rating: row.rating,
+          rarity_name: row.rarity_name, source_group: row.source_group
+        },
+        history: []
+      };
+      histories.set(row.card_id, entry);
+    }
+    entry.history.push({ price: row.price, captured_at: row.captured_at });
+  }
+
+  const cards = [];
+  for (const { card, history } of histories.values()) {
+    if (history.length < 2) continue;
+    const profile = v2BuildMarketProfile(history);
+    const strategies = v2EvaluateStrategy(
+      { rarityName: card.rarity_name, group: card.source_group },
+      profile
+    );
+    const matchingStrategies = strategies.filter(
+      item => strategyFilter === "all" || item.key === strategyFilter
+    );
     if (!matchingStrategies.length) continue;
+
     const trade = v2BuildTradeTargets(profile, minProfit);
     const hardRiskFlags = (trade.riskFlags || []).filter(flag =>
       !["history_not_usable", "price_not_fresh"].includes(flag)
     );
     const blocked = !trade.valid || hardRiskFlags.length > 0;
-    const bucket = blocked ? "avoid" : trade.referenceTargetReached ? "opportunity_to_verify" : "watchlist";
+    const bucket = blocked ? "avoid" :
+      trade.referenceTargetReached ? "opportunity_to_verify" : "watchlist";
+
     cards.push({
-      card_id: row.card_id, name: row.name, rating: row.rating,
-      rarity_name: row.rarity_name, source_group: row.source_group,
-      profile, strategies: matchingStrategies, bestStrategy: matchingStrategies[0],
-      trade, bucket,
+      ...card, profile, strategies: matchingStrategies,
+      bestStrategy: matchingStrategies[0], trade, bucket,
       marketStatus: profile.freshness === "fresh" && profile.historyStatus === "usable"
         ? "reference_fresh_verify_in_game" : "reference_history_building",
-      priceSource: "FUT.GG PS5 Dynamic", priceIsLiveListing: false, tradeable: "not_verified"
+      priceSource: "FUT.GG PS5 Dynamic",
+      priceIsLiveListing: false,
+      tradeable: "not_verified"
     });
   }
+
   const bucketOrder = { opportunity_to_verify: 0, watchlist: 1, avoid: 2 };
   cards.sort((a, b) => {
     const bucketDiff = bucketOrder[a.bucket] - bucketOrder[b.bucket];
@@ -1793,6 +1744,7 @@ async function getRadarV2(url, env) {
     if (aProfit !== bProfit) return bProfit - aProfit;
     return (b.bestStrategy?.score || 0) - (a.bestStrategy?.score || 0);
   });
+
   return {
     ok: true, version: VERSION, radar: "V2", strategy: strategyFilter, count: cards.length,
     opportunitiesToVerify: cards.filter(card => card.bucket === "opportunity_to_verify").length,
