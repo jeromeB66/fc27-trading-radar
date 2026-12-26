@@ -1646,7 +1646,10 @@ async function getRadarV2(url, env) {
     const matchingStrategies = strategies.filter(item => strategyFilter === "all" || item.key === strategyFilter);
     if (!matchingStrategies.length) continue;
     const trade = v2BuildTradeTargets(profile, minProfit);
-    const blocked = !trade.valid || (trade.riskFlags || []).length > 0;
+    const hardRiskFlags = (trade.riskFlags || []).filter(flag =>
+      !["history_not_usable", "price_not_fresh"].includes(flag)
+    );
+    const blocked = !trade.valid || hardRiskFlags.length > 0;
     const bucket = blocked ? "avoid" : trade.referenceTargetReached ? "opportunity_to_verify" : "watchlist";
     cards.push({
       card_id: row.card_id, name: row.name, rating: row.rating,
