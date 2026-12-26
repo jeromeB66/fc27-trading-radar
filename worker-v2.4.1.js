@@ -1124,18 +1124,44 @@ const investmentScoreCapped =
 
 }
 
-async function fetchFutggSnapshot() {
+async function fetchFutggSnapshot(env) {
   const headers = { "Accept": "application/json", "Referer": "https://www.fut.gg/", "User-Agent": "Mozilla/5.0" };
-  const manifestResponse = await fetch("https://r2.fut.gg/27/manifest.json", { headers });
-  if (!manifestResponse.ok) throw new Error("FUT.GG manifest HTTP " + manifestResponse.status);
-  const manifest = await manifestResponse.json();
-  const version = manifest?._version, indexHash = manifest?.["player-prices-index"], pricesHash = manifest?.["player-prices-ps5-dyn"];
-  if (!version || !indexHash || !pricesHash) throw new Error("Manifest FUT.GG incomplet : index ou flux PS5 dynamique absent.");
-  const indexUrl = "https://r2.fut.gg/27/player-prices-index.v" + version + "." + indexHash + ".json";
-  const pricesUrl = "https://r2.fut.gg/27/player-prices-ps5-dyn.v" + version + "." + pricesHash + ".json";
-  const [indexResponse, pricesResponse] = await Promise.all([fetch(indexUrl, { headers }), fetch(pricesUrl, { headers })]);
-  if (!indexResponse.ok || !pricesResponse.ok) throw new Error("FUT.GG fichiers prix indisponibles (index " + indexResponse.status + ", PS5 " + pricesResponse.status + ").");
-  const [index, prices] = await Promise.all([indexResponse.json(), pricesResponse.json()]);
+  let index, prices, version, sourcePath;
+
+  // Preferred fallback: authenticated Crawlora endpoint. API key is a Worker secret,
+  // never a frontend value and never stored in D1 or source control.
+  if (env.CRAWLORA_API_KEY) {
+    const endpoint = "https://api.crawlora.net/api/v1/futgg/fc27/prices?dataset=player-prices-ps5-dyn";
+    const response = await fetch(endpoint, {
+      headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
+    });
+    if (!response.ok) throw new Error("Crawlora FUT.GG HTTP " + response.status);
+    const envelope = await response.json();
+    if (Number(envelope?.code) !== 200 || !envelope?.data || typeof envelope.data !== "object") {
+      throw new Error("Réponse Crawlora FUT.GG invalide : code ou données absents.");
+    }
+    const data = envelope.data;
+    index = { id0: data.id0, d: data.d };
+    prices = { p: data.p, s: data.s };
+    version = data.v ?? "unknown";
+    sourcePath = "Crawlora API → FUT.GG PS5 Dynamic";
+  } else {
+    const manifestResponse = await fetch("https://r2.fut.gg/27/manifest.json", { headers });
+    if (!manifestResponse.ok) throw new Error("FUT.GG manifest HTTP " + manifestResponse.status +
+      ". Ajouter le secret Worker CRAWLORA_API_KEY pour utiliser la passerelle documentée.");
+    const manifest = await manifestResponse.json();
+    version = manifest?._version;
+    const indexHash = manifest?.["player-prices-index"];
+    const pricesHash = manifest?.["player-prices-ps5-dyn"];
+    if (!version || !indexHash || !pricesHash) throw new Error("Manifest FUT.GG incomplet : index ou flux PS5 dynamique absent.");
+    const indexUrl = "https://r2.fut.gg/27/player-prices-index.v" + version + "." + indexHash + ".json";
+    const pricesUrl = "https://r2.fut.gg/27/player-prices-ps5-dyn.v" + version + "." + pricesHash + ".json";
+    const [indexResponse, pricesResponse] = await Promise.all([fetch(indexUrl, { headers }), fetch(pricesUrl, { headers })]);
+    if (!indexResponse.ok || !pricesResponse.ok) throw new Error("FUT.GG fichiers prix indisponibles (index " + indexResponse.status + ", PS5 " + pricesResponse.status + ").");
+    [index, prices] = await Promise.all([indexResponse.json(), pricesResponse.json()]);
+    sourcePath = "FUT.GG PS5 Dynamic";
+  }
+
   const deltas = index?.d, values = prices?.p, statuses = prices?.s, firstId = Number(index?.id0);
   if (!Number.isSafeInteger(firstId) || firstId <= 0 || !Array.isArray(deltas) ||
       !Array.isArray(values) || !Array.isArray(statuses) || deltas.length + 1 !== values.length ||
@@ -1159,16 +1185,16 @@ async function fetchFutggSnapshot() {
     }
   }
   if (priceByEaId.size < 1000) throw new Error("Flux FUT.GG rejeté : moins de 1 000 prix PS5 échangeables valides.");
-  return { version: String(version), dataset: "player-prices-ps5-dyn",
-    indexEntries: deltas.length + 1, pricedCount, statusCounts, priceByEaId, raw: JSON.stringify(prices) };
+  return { version: String(version), dataset: "player-prices-ps5-dyn", sourcePath,
+    indexEntries: deltas.length + 1, pricedCount, statusCounts, priceByEaId,
+    raw: JSON.stringify(prices) };
 }
-
 async function collectMarket(env) {
   if (!env.DB) throw new Error("Binding D1 DB absent.");
   if (!env.OLD_API) throw new Error("Binding OLD_API absent.");
   const [upstream, feed] = await Promise.all([
     env.OLD_API.fetch("https://fc27-trading-api.internal/prices?dataset=player-prices-ps5"),
-    fetchFutggSnapshot()
+    fetchFutggSnapshot(env)
   ]);
   const metadataRaw = await upstream.text();
   let payload;
@@ -1808,7 +1834,7 @@ export default {
 
 
       if (url.pathname === "/v2/futgg-test") {
-        const feed = await fetchFutggSnapshot();
+        const feed = await fetchFutggSnapshot(env);
         return json({
           ok: true, source: "FUT.GG", dataset: feed.dataset, version: feed.version,
           indexEntries: feed.indexEntries, pricedCards: feed.pricedCount,
