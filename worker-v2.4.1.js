@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.4.7";
+const VERSION = "2.4.8";
 
 const PLATFORM = "PS5";
 
@@ -263,7 +263,9 @@ function v2BuildMarketProfile(history, now = Date.now()) {
 
   }
 
-  const latest = rawLatest;
+  // En cas de dernier relevé aberrant, les calculs de prix et de fraîcheur
+  // s'appuient sur le dernier point propre, jamais sur la valeur suspecte.
+  const latest = rows[rows.length - 1];
 
   const last24h = rows.filter(
 
@@ -550,7 +552,9 @@ function v2EvaluateStrategy(card, profile) {
 
   for (const [key, strategy] of Object.entries(V2_STRATEGIES)) {
 
-    const observations = profile?.observations || 0;
+    // Le seuil porte sur les observations réellement conservées après
+    // nettoyage des anomalies, pas sur le nombre brut de relevés.
+    const observations = profile?.usedObservations || 0;
 
     const volatility = profile?.volatility;
 
