@@ -72,7 +72,7 @@ h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px
  <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0;flex-wrap:wrap"><h2 style="margin:0">Historique de mes opérations</h2><button id="exportTrades" class="secondary">Exporter CSV</button><button id="backupTrades" class="secondary">Sauvegarder journal</button><button id="restoreTrades" class="secondary">Restaurer sauvegarde</button><input id="restoreFile" type="file" accept=".json,application/json" class="hidden"></div><div id="tradeList" class="tablewrap"></div><h2 style="margin-top:18px">Bilan par tactique</h2><div id="strategySummary" class="tablewrap"></div></div>
 </section>
 <section id="club" class="hidden">
- <div class="panel"><h2>Mon Club FUT.GG</h2>
+ <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0"><h2 style="margin:0">Mon Club FUT.GG</h2><button id="clubRefreshAll" class="secondary">Actualiser les prix liés</button></div><div id="clubRefreshStatus" class="hint">Actualisation depuis les derniers relevés FUT.GG PS5 du catalogue interne.</div>
   <div class="notice"><span class="good">Profil lié :</span> Jerome66300 · Synchronisation EA effectuée sur FUT.GG. Ouvre ton club pour consulter les données à jour. Trading Pro ne récupère pas directement les données privées de l'API EA.</div>
   <div class="actions">
    <a class="secondary" style="display:inline-block;text-decoration:none;padding:10px 12px;border-radius:9px;color:var(--txt)" href="https://www.fut.gg/gg-club/Jerome66300/" target="_blank" rel="noopener">Ouvrir mon club FUT.GG ↗</a>
@@ -184,6 +184,23 @@ async function loadRadar(){
 
 const clubMatches={};
 function normalizeClubName(value){return String(value||"").toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+\d{1,2}\s*$/,"").replace(/[^a-z0-9]/g,"");}
+async function refreshClubPrices(){
+ const linked=clubPlayers.filter(p=>p.cardId);
+ const status=$("clubRefreshStatus");
+ if(!linked.length){status.textContent="Aucune carte liée. Utilise d’abord « Rechercher la carte dans le catalogue ».";return;}
+ const button=$("clubRefreshAll");button.disabled=true;status.textContent="Actualisation de "+linked.length+" carte(s)…";
+ let updated=0,missing=0,failed=0;
+ for(let i=0;i<linked.length;i+=4){
+  const batch=linked.slice(i,i+4);
+  const results=await Promise.all(batch.map(async p=>{
+   try{const data=await api("/v2/card?id="+encodeURIComponent(p.cardId));const history=Array.isArray(data.history)?data.history:[];const latest=[...history].reverse().find(x=>x.source==="FUT.GG PS5 Dynamic"&&Number(x.price)>0);if(!latest)return {missing:true};p.marketPrice=Number(latest.price);p.catalogueUpdatedAt=latest.captured_at||"";return {updated:true};}
+   catch(e){return {error:true};}
+  }));
+  for(const item of results){if(item.updated)updated++;else if(item.missing)missing++;else failed++;}
+  status.textContent="Actualisation en cours : "+Math.min(i+batch.length,linked.length)+"/"+linked.length+" cartes…";
+ }
+ saveClub();renderClub();status.textContent="Terminé : "+updated+" prix actualisé(s), "+missing+" sans relevé FUT.GG, "+failed+" erreur(s). Prix indicatifs, pas des annonces en direct.";button.disabled=false;
+}
 async function searchClubCard(id){
  const p=clubPlayers.find(x=>x.id===id);if(!p)return;
  const name=String(p.name||"").replace(/\s+\d{1,2}\s*$/,"").trim();
@@ -222,6 +239,7 @@ function renderClub(){
  document.querySelectorAll("[data-club-sync]").forEach(b=>b.addEventListener("click",()=>searchClubCard(b.dataset.clubSync)));
  document.querySelectorAll("[data-club-link]").forEach(b=>b.addEventListener("click",()=>{const p=clubPlayers.find(x=>x.id===b.dataset.clubLink),select=document.querySelector('[data-club-choice="'+b.dataset.clubLink+'"]');if(!p||!select)return;const card=(clubMatches[p.id]||[]).find(c=>String(c.card_id)===select.value);if(card)applyClubCard(p,card);}));
 }
+$("clubRefreshAll").addEventListener("click",refreshClubPrices);
 $("clubDate").value=new Date().toISOString().slice(0,10);
 $("clubAdd").addEventListener("click",()=>{
  const name=$("clubName").value.trim(),buy=Math.max(0,Number($("clubBuy").value)||0);
