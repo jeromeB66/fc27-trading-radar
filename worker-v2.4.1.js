@@ -741,7 +741,9 @@ function v2BuildTradeTargets(profile, desiredProfit = 0) {
   const penalty72h = Number.isFinite(drop72h) ? clamp(-drop72h * 0.12, 0, 5) : 0;
   const trendPenalty = Math.min(22, penalty6h + penalty24h + penalty72h);
   const sellTarget = Math.max(1, Math.floor(referencePrice * (1 - trendPenalty / 100)));
-  const volatility = Number(profile?.volatility);
+  const volatility = profile?.volatility === null || profile?.volatility === undefined
+    ? NaN
+    : Number(profile.volatility);
   const volatilityRisk = Number.isFinite(volatility) ? clamp(volatility * 0.35, 0, 5) : 3;
   const requiredMarginPercent = 2 + volatilityRisk + clamp(trendPenalty * 0.25, 0, 5) +
     (profile?.historyStatus === "usable" ? 0 : 3);
@@ -1618,7 +1620,9 @@ async function getRadarV2(url, env) {
   const strategyFilter = url.searchParams.get("strategy") || "all";
   const allowedStrategies = ["all", "easy_lazy", "millionaire", "avion", "icons", "specials"];
   if (!allowedStrategies.includes(strategyFilter)) return { ok: false, error: "Strategie inconnue." };
-  const minProfit = Math.max(0, Number(url.searchParams.get("minProfit") || 0));
+  const minProfitValue = Number(url.searchParams.get("minProfit") || 0);
+
+  const minProfit = Number.isFinite(minProfitValue) ? Math.max(0, minProfitValue) : 0;
   const result = await env.DB.prepare(`
     SELECT c.card_id, c.name, c.rating, c.rarity_name, c.source_group, COUNT(p.id) AS observations
     FROM cards c
@@ -1687,7 +1691,13 @@ async function getAnalytics(env) {
 
       (SELECT COUNT(*) FROM market_events) AS totalEvents,
 
-      (SELECT MAX(captured_at) FROM price_snapshots) AS lastPriceUpdate
+      (SELECT MAX(captured_at) FROM price_snapshots) AS lastPriceUpdate,
+
+      (SELECT COUNT(*) FROM price_snapshots WHERE source = 'FUT.GG PS5 Dynamic') AS futggPriceSnapshots,
+
+      (SELECT COUNT(DISTINCT card_id) FROM price_snapshots WHERE source = 'FUT.GG PS5 Dynamic') AS futggCardsWithPrices,
+
+      (SELECT MAX(captured_at) FROM price_snapshots WHERE source = 'FUT.GG PS5 Dynamic') AS lastFutggPriceUpdate
 
   `).first();
 
