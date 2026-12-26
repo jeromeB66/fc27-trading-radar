@@ -1191,7 +1191,7 @@ async function fetchFutggSnapshot(env) {
 }
 async function collectMarket(env, startPage = 1, maxPages = 35) {
   if (!env.DB) throw new Error("Binding D1 DB absent.");
-  if (!env.OLD_API) throw new Error("Binding OLD_API absent.");
+  if (!env.CRAWLORA_API_KEY) throw new Error("Secret CRAWLORA_API_KEY absent.");
 
   const feed = await fetchFutggSnapshot(env);
   const capturedAt = new Date().toISOString();
@@ -1202,18 +1202,21 @@ async function collectMarket(env, startPage = 1, maxPages = 35) {
   let nextPage = null;
 
   while (pagesFetched < maxPages) {
-    const upstreamUrl = "https://fc27-trading-api.internal/prices?dataset=player-prices-ps5&page=" + page;
-    const upstream = await env.OLD_API.fetch(upstreamUrl);
+    const upstreamUrl = "https://api.crawlora.net/api/v1/futgg/fc27/players?page=" + page;
+    const upstream = await fetch(upstreamUrl, {
+      headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
+    });
     const raw = await upstream.text();
     let payload;
     try { payload = JSON.parse(raw); }
-    catch { throw new Error("Réponse catalogue page " + page + " non JSON."); }
+    catch { throw new Error("Réponse Crawlora catalogue page " + page + " non JSON."); }
 
     if (!upstream.ok || Number(payload?.code) !== 200 || !payload?.data) {
-      throw new Error("Catalogue page " + page + " HTTP " + upstream.status + " ou code API invalide.");
+      throw new Error("Crawlora catalogue page " + page + " HTTP " + upstream.status + " ou code API invalide.");
     }
 
-    // Nouveau format API : { code: 200, data: { data: [...], next, currentPage, total } }
+    // Endpoint catalogue confirmé : GET /futgg/fc27/players?page=N
+    // Format : { code: 200, data: { data: [...], next, currentPage, total } }
     const pageCards = Array.isArray(payload.data?.data)
       ? payload.data.data
       : Array.isArray(payload.data)
@@ -1308,7 +1311,7 @@ async function collectMarket(env, startPage = 1, maxPages = 35) {
 
   return {
     ok: true, version: VERSION, source: "FUT.GG PS5 Dynamic",
-    catalogueSource: "FC27 Trading API V1", datasetVersion: feed.version,
+    catalogueSource: "Crawlora FUT.GG Players API", datasetVersion: feed.version,
     dataset: feed.dataset, saved: true,
     pagesFetched, startPage, nextPage,
     catalogueCardsReceived: cards.length, matchedCards: matched.length,
