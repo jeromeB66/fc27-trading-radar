@@ -55,7 +55,7 @@ h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px
   <div class="stat"><small>Cartes en stock</small><strong id="openCount">0</strong></div>
   <div class="stat"><small>Crédits investis</small><strong id="invested">0</strong></div>
   <div class="stat"><small>Bénéfices encaissés</small><strong id="realized">0</strong></div>
-  <div class="stat"><small>Trades clôturés</small><strong id="closedCount">0</strong></div>
+  <div class="stat"><small>Trades clôturés</small><strong id="closedCount">0</strong></div><div class="stat"><small>Ventes nettes encaissées</small><strong id="netSales">0</strong></div><div class="stat"><small>Rentabilité réalisée</small><strong id="roi">0 %</strong></div>
  </div>
  <div class="panel"><h2>Enregistrer une opération</h2>
   <div class="formgrid">
@@ -69,7 +69,7 @@ h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px
   <div class="actions"><button id="addTrade">Ajouter au journal</button></div>
   <div class="notice">Le journal est actuellement sauvegardé sur cet appareil uniquement (stockage local du navigateur). Il ne se synchronise pas encore entre plusieurs appareils.</div>
  </div>
- <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0"><h2 style="margin:0">Historique de mes opérations</h2><button id="exportTrades" class="secondary">Exporter CSV</button></div><div id="tradeList" class="tablewrap"></div></div>
+ <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0"><h2 style="margin:0">Historique de mes opérations</h2><button id="exportTrades" class="secondary">Exporter CSV</button></div><div id="tradeList" class="tablewrap"></div><h2 style="margin-top:18px">Bilan par tactique</h2><div id="strategySummary" class="tablewrap"></div></div>
 </section>
 <section id="calculator" class="hidden">
  <div class="panel"><h2>Calculateur achat / revente</h2>
@@ -152,14 +152,20 @@ async function loadRadar(){
 function renderTrades(){
  const open=trades.filter(t=>!t.sellPrice),closed=trades.filter(t=>t.sellPrice);
  const invested=open.reduce((s,t)=>s+t.buyPrice*t.quantity,0);
- const realized=closed.reduce((s,t)=>s+(Math.floor(t.sellPrice*.95)-t.buyPrice)*t.quantity,0);
+ const closedCost=closed.reduce((s,t)=>s+t.buyPrice*t.quantity,0);
+ const netSales=closed.reduce((s,t)=>s+Math.floor(t.sellPrice*.95)*t.quantity,0);
+ const realized=netSales-closedCost,roi=closedCost>0?realized/closedCost*100:0;
  $("openCount").textContent=fmt(open.reduce((s,t)=>s+t.quantity,0));$("invested").textContent=fmt(invested);
  $("realized").textContent=(realized>=0?"+":"")+fmt(realized);$("closedCount").textContent=fmt(closed.length);
+ $("netSales").textContent=fmt(netSales);$("roi").textContent=(roi>=0?"+":"")+roi.toFixed(1)+" %";
  $("capital").textContent=fmt(invested);
  $("tradeList").innerHTML=trades.length?'<table><thead><tr><th>Carte</th><th>Tactique</th><th>Achat</th><th>Qté</th><th>Vente</th><th>Résultat net</th><th>État</th><th></th></tr></thead><tbody>'+trades.map(t=>{
   const gain=t.sellPrice?Math.floor(t.sellPrice*.95-t.buyPrice)*t.quantity:null;
   return '<tr><td>'+esc(t.name)+'</td><td>'+esc(t.strategy)+'</td><td>'+fmt(t.buyPrice)+'</td><td>'+fmt(t.quantity)+'</td><td>'+(t.sellPrice?fmt(t.sellPrice):"—")+'</td><td class="'+(gain===null?"":gain>=0?"good":"bad")+'">'+(gain===null?"—":(gain>=0?"+":"")+fmt(gain))+'</td><td>'+(t.sellPrice?"Vendu":"En stock")+'</td><td>'+(t.sellPrice?'':'<button class="secondary" data-sell="'+esc(t.id)+'">Enregistrer vente</button> ')+'<button class="danger" data-delete="'+esc(t.id)+'">Supprimer</button></td></tr>';
  }).join("")+'</tbody></table>':'<div class="empty">Aucune opération enregistrée. Ajoute ton premier achat ci-dessus.</div>';
+ const byStrategy={};trades.forEach(t=>{const key=t.strategy||"Autre";if(!byStrategy[key])byStrategy[key]={count:0,open:0,invested:0,profit:0};const g=byStrategy[key];g.count+=t.quantity;if(!t.sellPrice){g.open+=t.quantity;g.invested+=t.buyPrice*t.quantity;}else{g.profit+=(Math.floor(t.sellPrice*.95)-t.buyPrice)*t.quantity;}});
+ const summary=Object.entries(byStrategy).sort((a,b)=>b[1].profit-a[1].profit);
+ $("strategySummary").innerHTML=summary.length?'<table><thead><tr><th>Tactique</th><th>Cartes</th><th>En stock</th><th>Capital bloqué</th><th>Profit réalisé</th></tr></thead><tbody>'+summary.map(([name,g])=>'<tr><td>'+esc(name)+'</td><td>'+fmt(g.count)+'</td><td>'+fmt(g.open)+'</td><td>'+fmt(g.invested)+'</td><td class="'+(g.profit>=0?"good":"bad")+'">'+(g.profit>=0?"+":"")+fmt(g.profit)+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">Le bilan par tactique apparaîtra après tes premières opérations.</div>';
  document.querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>{trades=trades.filter(t=>t.id!==b.dataset.delete);saveTrades();renderTrades();}));
  document.querySelectorAll("[data-sell]").forEach(b=>b.addEventListener("click",()=>{const t=trades.find(x=>x.id===b.dataset.sell);if(!t)return;const raw=prompt("Prix de vente unitaire réellement obtenu ?");if(raw===null)return;const price=Number(raw);if(!Number.isFinite(price)||price<=0){alert("Prix invalide.");return;}t.sellPrice=price;t.sellDate=new Date().toISOString().slice(0,10);saveTrades();renderTrades();}));
 }
