@@ -69,7 +69,7 @@ h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px
   <div class="actions"><button id="addTrade">Ajouter au journal</button></div>
   <div class="notice">Le journal est actuellement sauvegardé sur cet appareil uniquement (stockage local du navigateur). Il ne se synchronise pas encore entre plusieurs appareils.</div>
  </div>
- <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0"><h2 style="margin:0">Historique de mes opérations</h2><button id="exportTrades" class="secondary">Exporter CSV</button></div><div id="tradeList" class="tablewrap"></div><h2 style="margin-top:18px">Bilan par tactique</h2><div id="strategySummary" class="tablewrap"></div></div>
+ <div class="panel"><div class="actions" style="justify-content:space-between;align-items:center;margin-top:0;flex-wrap:wrap"><h2 style="margin:0">Historique de mes opérations</h2><button id="exportTrades" class="secondary">Exporter CSV</button><button id="backupTrades" class="secondary">Sauvegarder journal</button><button id="restoreTrades" class="secondary">Restaurer sauvegarde</button><input id="restoreFile" type="file" accept=".json,application/json" class="hidden"></div><div id="tradeList" class="tablewrap"></div><h2 style="margin-top:18px">Bilan par tactique</h2><div id="strategySummary" class="tablewrap"></div></div>
 </section>
 <section id="calculator" class="hidden">
  <div class="panel"><h2>Calculateur achat / revente</h2>
@@ -185,6 +185,27 @@ function exportTrades(){
  a.href=url;a.download="fc27-trades.csv";a.click();URL.revokeObjectURL(url);
 }
 $("exportTrades").addEventListener("click",exportTrades);
+$("backupTrades").addEventListener("click",()=>{
+ const payload={format:"fc27-trading-pro-journal",version:1,exportedAt:new Date().toISOString(),trades};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="fc27-journal-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$("restoreTrades").addEventListener("click",()=>$("restoreFile").click());
+$("restoreFile").addEventListener("change",async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  const parsed=JSON.parse(await file.text()),items=Array.isArray(parsed)?parsed:parsed.trades;
+  if(!Array.isArray(items)||!items.every(t=>t&&typeof t.name==="string"&&Number.isFinite(Number(t.buyPrice))&&Number(t.buyPrice)>0&&Number.isFinite(Number(t.quantity))&&Number(t.quantity)>=1)){
+   throw Error("Fichier de sauvegarde invalide.");
+  }
+  if(!confirm("Restaurer "+items.length+" opération(s) ? Le journal actuel sera remplacé."))return;
+  trades=items.map(t=>({...t,buyPrice:Number(t.buyPrice),quantity:Math.floor(Number(t.quantity)),sellPrice:t.sellPrice==null||t.sellPrice===""?null:Number(t.sellPrice)}));
+  saveTrades();renderTrades();alert("Sauvegarde restaurée.");
+ }catch(err){alert(err.message||"Impossible de lire cette sauvegarde.");}
+ finally{e.target.value="";}
+});
 function calc(){
  const sell=Number($("calcSell").value),wanted=Math.max(0,Number($("calcProfit").value)||0),margin=Math.max(0,Number($("calcMargin").value)||0);
  if(!Number.isFinite(sell)||sell<=0){["calcTax","calcNet","calcMax","calcGain","calcBreak","calcMarginOut"].forEach(id=>$(id).textContent="—");return;}
