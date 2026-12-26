@@ -152,8 +152,8 @@ function exportTrades(){
  if(!trades.length){alert("Aucune opération à exporter.");return;}
  const columns=["Carte","Tactique","Prix achat unitaire","Quantité","Prix vente unitaire","Date achat","Date vente","Résultat net"];
  const rows=trades.map(t=>[t.name,t.strategy,t.buyPrice,t.quantity,t.sellPrice??"",t.buyDate??"",t.sellDate??"",t.sellPrice?((Math.floor(t.sellPrice*.95)-t.buyPrice)*t.quantity):""]);
- const csv=[columns,...rows].map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(";")).join("\\r\\n");
- const blob=new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+ const csv=[columns,...rows].map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");
+ const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="fc27-trades.csv";a.click();URL.revokeObjectURL(url);
 }
