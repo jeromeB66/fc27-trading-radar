@@ -1,0 +1,15 @@
+name = "fc27-market-radar-test"
+main = "worker-v2.4.1.js"
+compatibility_date = "2026-12-26"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fc27-market-radar-v2-db"
+database_id = "e1f2d9fc-2f4d-4d35-bc8a-b26b16501f96"
+
+[[services]]
+binding = "OLD_API"
+service = "fc27-trading-api"
+
+[triggers]
+crons = ["0 * * * *"]
