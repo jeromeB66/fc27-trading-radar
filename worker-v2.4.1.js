@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.4.4";
+const VERSION = "2.4.5";
 
 const PLATFORM = "PS5";
 
@@ -1755,6 +1755,60 @@ async function getRadarV2(url, env) {
     cards
   };
 }
+async function getRadarDiagnostics(env) {
+  const summary = await env.DB.prepare(`
+    WITH per_card AS (
+      SELECT card_id, COUNT(*) AS observations, MAX(captured_at) AS last_update
+      FROM price_snapshots
+      WHERE source = 'FUT.GG PS5 Dynamic'
+      GROUP BY card_id
+    )
+    SELECT
+      COUNT(*) AS cardsWithPrices,
+      COALESCE(SUM(observations), 0) AS totalSnapshots,
+      ROUND(AVG(observations), 2) AS averageObservations,
+      SUM(CASE WHEN observations = 1 THEN 1 ELSE 0 END) AS oneObservation,
+      SUM(CASE WHEN observations BETWEEN 2 AND 7 THEN 1 ELSE 0 END) AS twoToSeven,
+      SUM(CASE WHEN observations BETWEEN 8 AND 11 THEN 1 ELSE 0 END) AS eightToEleven,
+      SUM(CASE WHEN observations BETWEEN 12 AND 23 THEN 1 ELSE 0 END) AS twelveToTwentyThree,
+      SUM(CASE WHEN observations >= 24 THEN 1 ELSE 0 END) AS twentyFourPlus,
+      SUM(CASE WHEN datetime(last_update) >= datetime('now', '-6 hours') THEN 1 ELSE 0 END) AS updatedLastSixHours,
+      MAX(last_update) AS lastUpdate
+    FROM per_card
+  `).first();
+
+  const distribution = await env.DB.prepare(`
+    WITH per_card AS (
+      SELECT card_id, COUNT(*) AS observations
+      FROM price_snapshots
+      WHERE source = 'FUT.GG PS5 Dynamic'
+      GROUP BY card_id
+    )
+    SELECT
+      CASE
+        WHEN observations = 1 THEN '1'
+        WHEN observations BETWEEN 2 AND 7 THEN '2-7'
+        WHEN observations BETWEEN 8 AND 11 THEN '8-11'
+        WHEN observations BETWEEN 12 AND 23 THEN '12-23'
+        ELSE '24+'
+      END AS historyBand,
+      COUNT(*) AS cards
+    FROM per_card
+    GROUP BY historyBand
+    ORDER BY MIN(observations)
+  `).all();
+
+  return {
+    ok: true,
+    version: VERSION,
+    source: "FUT.GG PS5 Dynamic",
+    summary,
+    distribution: distribution.results || [],
+    strategyMinimums: { avion: 8, millionaire: 12, icons: 12, easy_lazy: 24, specials: 8 },
+    note: "Diagnostic en lecture seule : aucune donnée modifiée."
+  };
+}
+
 async function getAnalytics(env) {
 
   const totals = await env.DB.prepare(`
@@ -2019,6 +2073,10 @@ export default {
 
         return json(result, result.ok ? 200 : 400);
 
+      }
+
+      if (url.pathname === "/v2/radar-diagnostics") {
+        return json(await getRadarDiagnostics(env));
       }
 
       if (url.pathname === "/v2/analytics") {
