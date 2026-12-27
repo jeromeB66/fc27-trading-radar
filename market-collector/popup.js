@@ -5,6 +5,13 @@ const PRICE_CACHE_KEY="fc27_reference_prices_v1";
 const WORKER="https://fc27-market-radar-test.jeromeblay.workers.dev";
 const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const key=(name,rating)=>normalize(name)+"|"+(Number(rating)||"?");
+function supportedCategory(card){
+ const t=[card.rarity_name,card.card_type].filter(Boolean).join(" ").toLowerCase();
+ if(t.includes("icon")||t.includes("icône"))return "icons";
+ if(["special","winter","thunderstruck","promo","totw","team of the week"].some(x=>t.includes(x)))return "specials";
+ if(t.includes("gold"))return "gold";
+ return "other";
+}
 
 async function getCaptures(){const data=await chrome.storage.local.get(STORAGE_KEY);return Array.isArray(data[STORAGE_KEY])?data[STORAGE_KEY]:[];}
 async function refreshCount(){const captures=await getCaptures(),count=captures.reduce((s,c)=>s+(c.rows?.length||0),0);$("count").textContent=count.toLocaleString("fr-FR")+(count>1?" annonces capturées":" annonce capturée");$("export").disabled=!captures.length;$("clear").disabled=!captures.length;$("analyze").disabled=!captures.length;return captures;}
@@ -27,7 +34,7 @@ async function loadReferencePrices(captures){
     const payload=await response.json();
     const matches=(payload.cards||[]).filter(x=>normalize(x.name)===normalize(card.name)&&Number(x.rating)===card.rating);
     const priced=matches.filter(x=>Number(x.current_price)>0);
-    if(matches.length===1&&priced.length===1){prices[k]=Number(priced[0].current_price);cache[k]={price:prices[k],checkedAt:Date.now()};}
+    if(matches.length===1&&priced.length===1&&supportedCategory(matches[0])!=="other"){prices[k]=Number(priced[0].current_price);cache[k]={price:prices[k],checkedAt:Date.now()};}
     else if(matches.length>1){ambiguous.push(card.name);cache[k]={price:null,ambiguous:true,checkedAt:Date.now()};}
     else{missing.push(card.name);cache[k]={price:null,checkedAt:Date.now()};}
    }catch(e){missing.push(card.name);}
