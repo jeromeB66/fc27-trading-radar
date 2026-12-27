@@ -4,51 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111827">
-<title>FC27 Radar — Capture iPhone</title>
+<title>FC27 Radar — iPhone</title>
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1220;color:#f8fafc}
-body{margin:0;padding:24px 18px 48px;max-width:680px;margin-inline:auto}
-h1{font-size:26px;margin:8px 0 10px}p,li{color:#cbd5e1;line-height:1.5}
-.card{background:#172235;border:1px solid #334155;border-radius:16px;padding:17px;margin:16px 0}
-.step{font-weight:700;color:#fff}
-button{border:0;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:700;background:#38bdf8;color:#082f49;width:100%;margin:8px 0}
-textarea{width:100%;min-height:110px;box-sizing:border-box;border-radius:10px;padding:10px;background:#0b1220;color:#e2e8f0;border:1px solid #475569;font-size:12px}
-small{color:#94a3b8}
-code{color:#7dd3fc}
+body{margin:0;padding:20px 16px 48px;max-width:720px;margin-inline:auto}
+h1{font-size:25px;margin:8px 0}h2{font-size:18px;margin:0 0 10px}
+p,li{color:#cbd5e1;line-height:1.5}.muted,small{color:#94a3b8}
+.card,.result{background:#172235;border:1px solid #334155;border-radius:14px;padding:15px;margin:13px 0}
+button{border:0;border-radius:11px;padding:14px 16px;font-size:16px;font-weight:700;background:#38bdf8;color:#082f49;width:100%;margin:7px 0}
+button:disabled{opacity:.45}input[type=file]{width:100%;padding:12px 0;color:#cbd5e1}
+input[type=number]{background:#0b1220;color:white;border:1px solid #475569;border-radius:9px;padding:10px;width:130px;font-size:16px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.pill{display:inline-block;border-radius:99px;background:#26364d;padding:5px 9px;font-size:12px;margin:3px 4px 3px 0}
+.good{color:#86efac}.warn{color:#fbbf24}.bad{color:#fca5a5}
+.result strong{display:block;font-size:16px;margin-bottom:7px}.result p{margin:7px 0}.result small{display:block;line-height:1.4}
+#status{white-space:pre-wrap}.hidden{display:none}
 </style>
 </head>
 <body>
-<h1>FC27 Radar — Capture iPhone</h1>
-<p>Cette méthode remplace l'extension Chrome pour capturer les annonces visibles sur le marché EA depuis Safari sur iPhone. Elle ne lance aucune recherche et n'achète rien.</p>
+<h1>FC27 Radar — iPhone</h1>
+<p>Importe ton export Safari, le radar le croise avec les références PS5 et calcule les plafonds après la taxe EA de 5 %. Il ne fait aucun achat automatique.</p>
 <div class="card">
-<p class="step">1. Créer le favori de capture</p>
-<ol>
-<li>Appuie sur le bouton ci-dessous pour copier le code.</li>
-<li>Dans Safari, ouvre une page quelconque et ajoute-la aux favoris.</li>
-<li>Ouvre les favoris, maintiens ce favori puis choisis <b>Modifier</b>.</li>
-<li>Remplace son adresse par le code copié (il commence par <code>javascript:</code>), puis enregistre. Nomme-le « Capturer FC27 ».</li>
-</ol>
-<button id="copy">Copier le code du favori</button>
-<textarea id="code" readonly></textarea>
-<small>À faire une seule fois. Cette méthode nécessite Safari iOS : Chrome sur iPhone bloque l'utilisation d'extensions et les bookmarklets peuvent être filtrés.</small>
+<h2>1. Importer les captures</h2>
+<input id="file" type="file" accept=".json,application/json">
+<div id="fileInfo" class="muted">Aucun relevé chargé.</div>
 </div>
 <div class="card">
-<p class="step">2. Capturer les annonces</p>
-<ol>
-<li>Dans Safari, ouvre la Web App EA et connecte-toi normalement.</li>
-<li>Fais une recherche sur le marché et affiche les annonces.</li>
-<li>Ouvre les favoris et appuie sur « Capturer FC27 ». Si le plafond n'est pas détecté, saisis-le dans la fenêtre qui apparaît. Répète avec cinq recherches distinctes en gardant exactement le même plafond.</li>
-<li>Le favori te demandera le plafond Max Buy si EA ne le détecte pas, puis ajoutera cette recherche aux précédentes et exportera toutes les captures.</li>
-</ol>
+<h2>2. Paramètres de rentabilité</h2>
+<div class="row"><label for="profit">Bénéfice net minimum</label><input id="profit" type="number" min="0" step="250" value="1000"><span class="muted">crédits</span></div>
+<p class="muted">Le radar ne valide un signal qu'avec au moins 5 recherches distinctes récentes au même plafond. Les doublons exacts sont ignorés, même si le Max Buy saisi diffère.</p>
+<button id="run" disabled>Analyser les captures</button>
+<div id="status" class="muted">En attente du fichier JSON.</div>
 </div>
-<div class="card">
-<p class="step">3. M'envoyer le relevé</p>
-<p>Dans la feuille de partage iOS, choisis <b>Enregistrer dans Fichiers</b>, puis joins le fichier JSON dans cette conversation.</p>
-<p><small>La capture contient uniquement les noms, notes, prix achat immédiat, temps restant, plafond Max Buy et l'heure de capture. Elle ne lit ni mot de passe ni jeton de connexion.</small></p>
-</div>
+<div id="summary" class="card hidden"></div>
+<div id="results"></div>
+<script src="analyzer.js"></script>
 <script>
-const code = `javascript:(()=>{const clean=v=>String(v||"").replace(/\\s+/g," ").trim(),num=v=>{const s=String(v||"").replace(/[^0-9]/g,"");return s?Number(s):null},name=r=>{for(const s of [".name",".player-name",".playerName",".item-name",".entityContainer .name"]){const v=clean(r.querySelector(s)?.textContent);if(v.length>=2&&v.length<=60&&!/^[\\d.,\\s]+$/.test(v))return v}for(const e of r.querySelectorAll('[class*="name" i]'))if(!e.children.length){const v=clean(e.textContent);if(v.length>=2&&v.length<=60&&!/^[\\d.,\\s]+$/.test(v))return v}return null},duration=v=>{const s=clean(v).toLowerCase();if(!s)return null;if(s.startsWith("<")||s.includes("moins de"))return 30;const m=s.match(/(\\d+)\\s*(day|days|hour|hours|minute|min|minutes|second|sec|seconds|jour|jours|heure|heures|seconde|secondes)/i);if(!m)return null;const u=m[2].toLowerCase();return Number(m[1])*(/^(day|days|jour|jours)/.test(u)?86400:/^(hour|hours|heure|heures)/.test(u)?3600:/^(minute|min|minutes)/.test(u)?60:1)},rows=[];for(const r of document.querySelectorAll(".listFUTItem")){if(r.classList.contains("won"))continue;const vs=[...r.querySelectorAll(".auctionValue")],b=vs.find(e=>/buy now|achat immédiat|achat immediat/i.test(clean(e.querySelector(".label")?.textContent))),price=num(b?.querySelector(".value")?.textContent);if(!price)continue;const n=name(r),rt=num(r.querySelector(".rating")?.textContent),t=vs.find(e=>/time remaining|temps restant/i.test(clean(e.querySelector(".label")?.textContent)));rows.push({name:n||"Inconnu",rating:rt>=40&&rt<=99?rt:null,buyNow:price,leftSec:duration(t?.querySelector(".value")?.textContent)})}if(!rows.length){alert("Aucune annonce détectée. Affiche d'abord les résultats du marché EA.");return}const box=document.querySelector(".search-prices"),lab=box&&[...box.querySelectorAll("*")].find(e=>!e.children.length&&/buy now price|prix achat immédiat|prix achat immediat/i.test(clean(e.textContent).toLowerCase())),ins=lab?[...box.querySelectorAll("input")].filter(i=>lab.compareDocumentPosition(i)&Node.DOCUMENT_POSITION_FOLLOWING):[];let maxBuy=ins.length>=2?num(ins[1].value):null;if(!maxBuy){const raw=prompt("Le plafond Max Buy n'a pas été détecté automatiquement. Saisis le plafond utilisé pour cette recherche (ex. 15000).");maxBuy=num(raw)}if(!maxBuy||maxBuy<=0){alert("Capture annulée : plafond Max Buy obligatoire pour analyser correctement.");return}const key="fc27_mobile_captures_v1";let captures=[];try{captures=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(captures))captures=[]}catch(e){captures=[]}const capture={schema:"fc27-market-capture-v1",capturedAt:new Date().toISOString(),pageUrl:location.href,maxBuy,rows,source:"iphone-safari-bookmarklet"};captures.push(capture);captures=captures.slice(-100);localStorage.setItem(key,JSON.stringify(captures));const payload={schema:"fc27-market-captures-v1",exportedAt:new Date().toISOString(),captureCount:captures.length,listingCount:captures.reduce((s,c)=>s+c.rows.length,0),captures};const file=new File([JSON.stringify(payload,null,2)],"fc27-mobile-captures-"+Date.now()+".json",{type:"application/json"});alert("Capture enregistrée : "+rows.length+" annonces. Total : "+captures.length+" recherches. Répète la recherche au même plafond, puis partage le fichier.");if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:"FC27 Radar — captures"}).catch(()=>{})}else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}})();`;
-document.getElementById("code").value=code;
-document.getElementById("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code);document.getElementById("copy").textContent="Code copié ✓"}catch(e){document.getElementById("code").focus();document.getElementById("code").select();document.execCommand("copy");document.getElementById("copy").textContent="Code sélectionné — copier"}})
+"use strict";
+const $=id=>document.getElementById(id),WORKER="https://fc27-market-radar-test.jeromeblay.workers.dev";
+let captures=[];
+const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const cardKey=(n,r)=>normalize(n)+"|"+Number(r);
+function category(c){const t=[c.rarity_name,c.card_type].filter(Boolean).join(" ").toLowerCase();if(t.includes("icon")||t.includes("icône"))return "Icône";if(["special","winter","thunderstruck","promo","totw","team of the week"].some(x=>t.includes(x)))return "Spéciale";if(t.includes("gold"))return "Or";return "Autre";}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("file").addEventListener("change",async e=>{captures=[];$("run").disabled=true;$("results").replaceChildren();$("summary").classList.add("hidden");const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.schema!=="fc27-market-captures-v1"||!Array.isArray(data.captures))throw new Error("Format de fichier non reconnu. Utilise l'export Capturer FC27.");captures=data.captures.filter(c=>Array.isArray(c.rows)&&c.capturedAt);const listings=captures.reduce((n,c)=>n+c.rows.length,0);$("fileInfo").textContent=captures.length+" recherches · "+listings+" annonces · export du "+new Date(data.exportedAt||Date.now()).toLocaleString("fr-FR");$("run").disabled=!captures.length;$("status").textContent="Fichier prêt. Lance l'analyse.";}catch(err){$("fileInfo").textContent="Erreur : "+err.message;$("status").textContent="Impossible de lire ce fichier."; }});
+async function references(){
+ const unique=new Map();for(const c of captures)for(const r of c.rows||[])if(r.name&&Number.isFinite(Number(r.rating)))unique.set(cardKey(r.name,r.rating),{name:r.name,rating:Number(r.rating)});
+ const prices={},categories={},missing=[],ambiguous=[];let done=0;const items=[...unique.entries()];
+ for(let i=0;i<items.length;i+=5){await Promise.all(items.slice(i,i+5).map(async([k,v])=>{try{const u=WORKER+"/v2/cards?limit=30&search="+encodeURIComponent(v.name)+"&minRating="+v.rating+"&maxRating="+v.rating;const res=await fetch(u,{cache:"no-store"});if(!res.ok)throw Error("HTTP "+res.status);const json=await res.json();const matches=(json.cards||[]).filter(x=>normalize(x.name)===normalize(v.name)&&Number(x.rating)===v.rating);if(matches.length>1){ambiguous.push(v.name+" "+v.rating);return;}if(matches.length===1){const cat=category(matches[0]),price=Number(matches[0].current_price);if(cat!=="Autre"&&price>0){prices[k]=price;categories[k]=cat;}else missing.push(v.name+" "+v.rating);}else missing.push(v.name+" "+v.rating);}catch(err){missing.push(v.name+" "+v.rating+" (référence inaccessible)");}}));done=Math.min(i+5,items.length);$("status").textContent="Références PS5 : "+done+"/"+items.length+" cartes vérifiées…";}
+ return {prices,categories,missing,ambiguous,total:items.length};
+}
+function label(d){return ({buy_candidate:"ACHAT À VÉRIFIER",lower:"BAISSER LE PLAFOND",contested:"MARCHÉ DISPUTÉ",collect_more:"PAS ASSEZ DE RECHERCHES",wait:"ATTENDRE",stale:"CAPTURES TROP ANCIENNES",unprofitable:"NON RENTABLE",no_reference:"SANS RÉFÉRENCE"})[d]||d;}
+function render(results,meta){
+ const root=$("results");root.replaceChildren();const visible=results.filter(x=>meta.categories[x.key]);const buys=visible.filter(x=>x.decision==="buy_candidate").length;
+ $("summary").classList.remove("hidden");$("summary").innerHTML="<h2>Résultat du radar</h2><p><b>"+visible.length+"</b> cartes prioritaires (spéciales, Icônes, Or) · <b>"+buys+"</b> candidates à vérifier.</p><p class='muted'>"+meta.missing.length+" références absentes · "+meta.ambiguous.length+" correspondances ambiguës. Les références FUT.GG sont indicatives, pas des annonces live.</p>";
+ if(!visible.length){root.innerHTML="<div class='card'>Aucune carte prioritaire n'a reçu de référence exploitable. Vérifie la connexion au catalogue PS5 et le nom des cartes.</div>";return;}
+ for(const x of visible){const cat=meta.categories[x.key],cls=x.decision==="buy_candidate"?"good":x.decision==="no_reference"?"bad":"warn";const ref=x.referencePrice?.toLocaleString("fr-FR")??"—",max=x.maxBuy?.toLocaleString("fr-FR")??"—",net=x.netAtCheapest?.toLocaleString("fr-FR")??"—";const el=document.createElement("div");el.className="result";el.innerHTML="<strong>"+esc(x.name)+" · "+x.rating</strong><span class='pill'>"+cat+"</span><span class='pill "+cls+"'>"+label(x.decision)+"</span><p>Réf. PS5 : <b>"+ref+"</b> · Achat max calculé : <b>"+max+"</b> crédits</p><p>Meilleur Buy Now relevé : "+x.current.cheapest.toLocaleString("fr-FR")+" · Net théorique : "+net+" crédits</p><small>"+esc(x.reason)+" Recherches distinctes : "+x.current.scans+" · plafond : "+x.current.level.toLocaleString("fr-FR")+".</small>";root.append(el);}
+}
+$("run").addEventListener("click",async()=>{if(!captures.length)return;$("run").disabled=true;$("results").replaceChildren();$("summary").classList.add("hidden");try{const meta=await references();const results=FC27MarketAnalyzer.analyze(captures,meta.prices,{now:Date.now(),minProfit:Number($("profit").value)||0});render(results,meta);$("status").textContent="Analyse terminée. Vérifie toujours le joueur, la version de carte et l'annonce dans EA avant achat.";}catch(err){$("status").textContent="Analyse impossible : "+err.message;}finally{$("run").disabled=false;}});
 </script>
-</body></html>
+</body>
+</html>
