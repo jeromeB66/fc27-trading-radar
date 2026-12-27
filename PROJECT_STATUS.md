@@ -30,11 +30,12 @@ Construire une application mobile-first d'achat-revente FC27 Ultimate Team sur P
 
 ## État du code au 27 décembre 2026
 
-- Worker source sur GitHub : **2.5.1**, commit de correction le plus récent du moteur : `d52671bc16c789ab0a8bcd4677e2c29a804f30bd`.
-- Version précédemment vérifiée sur le Worker de test en ligne : **2.5.0**. La 2.5.1 est enregistrée dans GitHub mais son déploiement Cloudflare n'a pas été confirmé.
+- Worker source sur GitHub : **2.6.0**, commit consolidé : `82c24a4f6f352312ad6063f79a38b5fc9a2840b1`.
+- Dernière version précédemment vérifiée sur le Worker de test en ligne : **2.5.0**. La 2.6.0 est enregistrée sur GitHub mais son déploiement Cloudflare n'a pas été confirmé.
 - Dernières corrections frontend sur `main` :
   - `7f647d5f0ba12ae4ec4a8dc313186fe43d574055` — correction d'un identifiant HTML dupliqué entre le compteur « Échangeables » et le menu de statut de Mon Club.
   - `56b8a882277fb32e61ca67381c03ec1c1bdb16f8` — les changements de filtres radar ne relancent plus les appels coûteux d'analytics et de diagnostic ; ces données ne sont rechargées qu'à l'ouverture ou lors d'un rafraîchissement manuel.
+  - `bed868c3c6b9f3cb7fe1e7f62d09463e340d6f59` — le radar distingue relevés bruts et observations propres, affiche les risques, et nomme précisément la source du dernier prix.
 - Vérifier la publication GitHub Pages avant de supposer que ces corrections sont visibles sur le téléphone.
 
 ## Données et collecte
@@ -91,17 +92,19 @@ Les seuils sont calculés sur les observations conservées après nettoyage des 
   - filtre Icônes réservé aux cartes Icon : OK ;
   - filtre Spéciales réservé aux cartes spéciales : OK ;
   - calcul exemple vente 100 000, taxe 5 000, net 95 000, marge 5 %, achat max 90 476, bénéfice net 4 524 : OK.
-- Test d'intégration simulé du radar : les cinq stratégies qualifient les catégories attendues ; une carte qualifiée avec 8 observations propres n'est plus bloquée à tort par le seuil générique de 24 ; les risques de fraîcheur restent bloquants.
+- Test d'intégration simulé du radar : les cinq stratégies qualifient les catégories attendues ; une carte qualifiée avec 8 observations propres peut maintenant déclencher un signal si son seuil d'achat est atteint ; les prix périmés et les anomalies restent bloquants.
+- Historique : les observations espacées de moins de 3 heures sont regroupées pour éviter qu'une série de collectes rapprochées ne gonfle artificiellement les seuils ; 12 relevés horaires simulés ne donnent que 4 observations distinctes.
+- Diagnostics : le compteur porte maintenant sur les 8 derniers jours, comme le radar, et indique explicitement qu'il s'agit de relevés bruts avant nettoyage.
+- Recherche/fiche carte : le dernier prix affiché est désormais limité à la source FUT.GG PS5 Dynamic, afin d'éviter de mélanger d'anciennes sources de prix.
 - Ces tests sont des tests de code/simulation, pas une preuve de performance ou de disponibilité du Worker Cloudflare en production.
 
 ## Prochaines étapes — à faire en lot, pas en micro-déploiements
 
-1. Finaliser l'audit des cinq stratégies et des risques, y compris les historiques aberrants et données périmées.
-2. Contrôler les performances D1 avec le volume réel et éviter les lectures répétitives coûteuses.
-3. Vérifier le comportement complet du frontend contre le Worker de test.
-4. Regrouper toute correction restante en une seule livraison candidate.
-5. Demander un seul déploiement Cloudflare du Worker de test lorsque les tests sont terminés ; l'assistant ne dispose pas d'un accès de déploiement Cloudflare.
-6. Valider les réponses réelles des cinq stratégies et l'affichage sur iPhone avant de parler de version stable.
+1. Déployer une seule fois le Worker candidat 2.6.0 sur le Worker de test Cloudflare.
+2. Vérifier les réponses réelles des cinq stratégies et le diagnostic des 8 derniers jours.
+3. Vérifier l'affichage de Trading Pro sur iPhone et la correction Mon Club.
+4. Si les données réelles sont cohérentes, figer cette livraison ; sinon, regrouper les derniers ajustements avant une seule nouvelle validation.
+5. L'assistant ne dispose pas d'un accès de déploiement Cloudflare ; le déploiement de test reste l'unique action manuelle nécessaire.
 
 ## Règles de travail
 
