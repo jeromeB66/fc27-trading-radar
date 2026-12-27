@@ -139,7 +139,7 @@ function saveTrades(){localStorage.setItem("fc27_trading_pro_trades",JSON.string
 function showTab(tab){document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));if(tab==="journal")renderTrades();if(tab==="club")renderClub();}
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 async function api(path){const r=await fetch(API+path,{cache:"no-store"});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Erreur API");return d;}
-function signalLabel(c){return c.bucket==="opportunity_to_verify"?"VERT · BON SIGNAL À VÉRIFIER":c.bucket==="avoid"?"ROUGE · À ÉVITER":c.bucket==="no_data"?"GRIS · SANS DONNÉES":"ORANGE · À SURVEILLER";}
+function signalLabel(c){return c.decision?.label||(c.bucket==="opportunity_to_verify"?"VERT · À VÉRIFIER EN JEU":c.bucket==="avoid"?"ROUGE · À ÉVITER":c.bucket==="no_data"?"GRIS · SANS DONNÉES":"ORANGE · À SURVEILLER");}
 function renderRadar(){
  const q=$("query").value.toLowerCase().trim(),bucket=$("signal").value,budget=Number($("budget").value)||Infinity;
  const list=radarCards.filter(c=>(c.name||"").toLowerCase().includes(q)&&(bucket==="all"||c.bucket===bucket));
@@ -148,9 +148,10 @@ function renderRadar(){
   const canVerify=c.bucket==="opportunity_to_verify",provisional=best.provisional===true||t.provisional===true;
   const riskNames={latest_price_anomaly:"Dernier prix aberrant",history_not_usable:"Historique insuffisant",price_not_fresh:"Relevé trop ancien",sharp_6h_drop:"Forte baisse sur 6 h",sharp_24h_drop:"Forte baisse sur 24 h",sharp_72h_drop:"Forte baisse sur 72 h",high_volatility:"Volatilité élevée",price_reference_divergence:"Prix actuel trop éloigné de sa référence"};
   const riskText=(t.riskFlags||[]).map(flag=>riskNames[flag]||flag).join(" · ");
+  const decision=c.decision||{};
   const budgetStatus=t.maxBuy>0&&Number(t.maxBuy)>budget?'<span class="warn"> · Au-dessus de ton budget</span>':"";
   const action=c.bucket==="opportunity_to_verify"&&t.valid&&Number(t.maxBuy)>0?'<button class="secondary" data-quick-buy="'+esc(c.card_id)+'">Préparer dans mon journal</button>':'<span class="sub">'+(c.bucket==="no_data"?"Aucun relevé de prix disponible.":provisional?"Historique insuffisant : achat déconseillé.":"Pas de signal d’achat fiable.")+'</span>';
-  return '<article class="card status-'+esc(c.bucket)+'"><div class="cardtop"><div><div class="name">'+esc(c.name)+'</div><div class="sub">'+esc(c.rarity_name||c.source_group||"Carte")+" · "+esc((c.strategies||[best]).map(x=>x.label).join(" / ")||"Stratégie")+'</div></div><span class="tag">'+signalLabel(c)+'</span></div><div class="grid" style="margin-top:10px"><div class="metric"><small>Dernier relevé FUT.GG PS5</small><b>'+(p.currentPrice>0?fmt(p.currentPrice):"—")+'</b></div><div class="metric"><small>Revente cible</small><b>'+(t.sellTarget>0?fmt(t.sellTarget):"—")+'</b></div><div class="metric"><small>Achat maximum indicatif</small><b>'+(t.maxBuy>0?fmt(t.maxBuy):"—")+'</b></div><div class="metric"><small>Gain net théorique</small><b>'+(t.profitAtMaxBuy>0?fmt(t.profitAtMaxBuy):"—")+'</b></div></div><div class="sub">Score '+fmt(best.score)+'/100 · Historique propre '+fmt(p.usedObservations)+' / '+fmt(p.observations)+' relevés bruts · '+esc(p.freshness||"donnée inconnue")+budgetStatus+'</div><div class="sub">'+(riskText?("Alertes : "+esc(riskText)):provisional?"Historique en formation : carte affichée pour observation uniquement.":canVerify?"Le seuil de référence est atteint : contrôle les annonces PS5.":"Pas de déclenchement d'achat automatique.")+'</div><div class="actions">'+action+'</div></article>';
+  return '<article class="card status-'+esc(c.bucket)+'"><div class="cardtop"><div><div class="name">'+esc(c.name)+'</div><div class="sub">'+esc(c.rarity_name||c.source_group||"Carte")+" · "+esc((c.strategies||[best]).map(x=>x.label).join(" / ")||"Stratégie")+'</div></div><span class="tag">'+signalLabel(c)+'</span></div><div class="grid" style="margin-top:10px"><div class="metric"><small>Dernier relevé FUT.GG PS5</small><b>'+(p.currentPrice>0?fmt(p.currentPrice):"—")+'</b></div><div class="metric"><small>Revente cible</small><b>'+(t.sellTarget>0?fmt(t.sellTarget):"—")+'</b></div><div class="metric"><small>Achat maximum indicatif</small><b>'+(t.maxBuy>0?fmt(t.maxBuy):"—")+'</b></div><div class="metric"><small>Gain net théorique</small><b>'+(t.profitAtMaxBuy>0?fmt(t.profitAtMaxBuy):"—")+'</b></div></div><div class="sub">Score '+fmt(best.score)+'/100 · Historique propre '+fmt(p.usedObservations)+' / '+fmt(p.observations)+' relevés bruts · '+esc(p.freshness||"donnée inconnue")+budgetStatus+'</div><div class="sub">'+(decision.reason?esc(decision.reason):(riskText?("Alertes : "+esc(riskText)):provisional?"Historique en formation : carte affichée pour observation uniquement.":canVerify?"Le seuil de référence est atteint : contrôle les annonces PS5.":"Pas de déclenchement d'achat automatique."))+'</div><div class="actions">'+action+'</div></article>';
  }).join(""):'<div class="empty">Aucune carte exploitable avec les données et filtres actuels. Cela ne signifie pas qu’il n’existe aucune bonne affaire sur le marché en jeu.</div>';
 
  document.querySelectorAll("[data-quick-buy]").forEach(b=>b.addEventListener("click",()=>{
@@ -175,7 +176,7 @@ async function loadMoreRadar(){
   const global=$("globalView").checked;
   const strategy=global||selected.length===6?"all":selected.join(",");
   const minProfit=Math.max(0,Number($("minprofit").value)||0);
-  const result=await api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit+"&limit=500&offset="+radarCards.length+(global?"&view=all":""));
+  const result=await api("/v3/radar?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit+"&limit=500&offset="+radarCards.length+(global?"&view=all":""));
   radarCards=radarCards.concat(result.cards||[]);radarTotal=Number(result.totalCandidates)||radarCards.length;
   button.hidden=radarCards.length>=radarTotal;renderRadar();
   $("connection").innerHTML='<span class="good">Vue chargée</span> · '+fmt(radarCards.length)+' / '+fmt(radarTotal)+' cartes · FUT.GG PS5, prix de référence.';
@@ -195,7 +196,7 @@ async function loadRadar(refreshOverview=false){
   if(refreshOverview||!overviewLoaded){
    const [health,analytics,diagnostics,radar]=await Promise.all([
     api("/v2/health"),api("/v2/analytics"),api("/v2/radar-diagnostics"),
-    api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit+"&limit=500&offset=0"+(global?"&view=all":""))
+    api("/v3/radar?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit+"&limit=500&offset=0"+(global?"&view=all":""))
    ]);
    $("catalogue").textContent=fmt(health.cards);
    $("priced").textContent=fmt(analytics.totals?.futggCardsWithPrices);
@@ -206,7 +207,7 @@ async function loadRadar(refreshOverview=false){
    $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(radar.count)+' cartes analysées<br>'+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
    result=radar;overviewLoaded=true;
   }else{
-   result=await api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit);
+   result=await api("/v3/radar?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit);
    $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(result.count)+' cartes analysées<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
   }
   radarCards=result.cards||[];
