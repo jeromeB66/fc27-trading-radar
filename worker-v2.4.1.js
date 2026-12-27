@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.6.3";
+const VERSION = "2.6.4";
 
 const PLATFORM = "PS5";
 
@@ -1684,7 +1684,7 @@ async function getRadar(url, env) {
       c.card_id, c.name, c.rating, c.rarity_name, c.position, c.league, c.nation,
       p.price, p.captured_at
     FROM cards c
-    INNER JOIN price_snapshots p ON p.card_id = c.card_id
+    LEFT JOIN price_snapshots p ON p.card_id = c.card_id
     ORDER BY c.card_id ASC, p.id ASC
   `).all();
 
@@ -1702,7 +1702,7 @@ async function getRadar(url, env) {
       };
       histories.set(row.card_id, entry);
     }
-    entry.history.push({ price: row.price, captured_at: row.captured_at });
+    if (Number(row.price) > 0 && row.captured_at) entry.history.push({ price: row.price, captured_at: row.captured_at });
   }
 
   const cards = [];
@@ -1738,6 +1738,9 @@ async function getRadarV2(url, env) {
       (strategyFilters.includes("all") && strategyFilters.length > 1)) {
     return { ok: false, error: "Strategie inconnue." };
   }
+  const overview = url.searchParams.get("view") === "all";
+  const offsetValue = Number(url.searchParams.get("offset") || 0);
+  const offset = Number.isFinite(offsetValue) ? Math.max(0, Math.floor(offsetValue)) : 0;
   const minProfitValue = Number(url.searchParams.get("minProfit") || 0);
   const minProfit = Number.isFinite(minProfitValue) ? Math.max(0, minProfitValue) : 0;
 
@@ -1771,22 +1774,27 @@ async function getRadarV2(url, env) {
 
   const cards = [];
   for (const { card, history } of histories.values()) {
-    if (history.length < 2) continue;
-    const profile = v2BuildMarketProfile(history);
-    const strategies = v2EvaluateStrategy(
-      { rarityName: card.rarity_name, group: card.source_group },
-      profile
-    );
-    let matchingStrategies = strategies.filter(
+    if (history.length < 2 && !overview) continue;
+    const profile = history.length ? v2BuildMarketProfile(history) : {
+      observations: 0, usedObservations: 0, currentPrice: null, recentMedian: null,
+      weeklyMedian: null, volatility: null, freshness: "missing", historyStatus: "insufficient"
+    };
+    const strategies = history.length >= 2 ? v2EvaluateStrategy(
+      { rarityName: card.rarity_name, group: card.source_group }, profile
+    ) : [];
+    let matchingStrategies = overview ? strategies : strategies.filter(
       item => strategyFilters.includes("all") || strategyFilters.includes(item.key)
     );
-
-    const trade = v2BuildTradeTargets(profile, minProfit);
+    const trade = history.length ? v2BuildTradeTargets(profile, minProfit) : {
+      valid: false, reason: "missing_reference_price", riskFlags: ["history_not_usable"],
+      riskLevel: "high", currentPrice: null, sellTarget: null, maxBuy: null,
+      profitAtMaxBuy: null, buyableNow: false
+    };
 
     // Mode de démarrage : rendre visibles les cartes avec au moins 2 relevés
     // même si elles n'ont pas encore atteint le minimum d'une stratégie.
     // Elles restent en surveillance et ne peuvent pas devenir des signaux d'achat.
-    if (!matchingStrategies.length && history.length >= 2 && trade.valid) {
+    if (!overview && !matchingStrategies.length && history.length >= 2 && trade.valid) {
       const provisionalKeys = strategyFilters.includes("all")
         ? ["avion"]
         : strategyFilters;
@@ -1811,11 +1819,12 @@ async function getRadarV2(url, env) {
           provisional: true
         }));
     }
+    if (!matchingStrategies.length && overview) matchingStrategies = [{ key: "overview", label: "Vue générale", score: 0, provisional: true }];
     if (!matchingStrategies.length) continue;
     const category = v2GetCardCategory({ rarityName: card.rarity_name, group: card.source_group });
     if (!["specials", "icons", "gold"].includes(category)) continue;
-    const isProvisional = matchingStrategies.some(item => item.provisional === true);
-    const strategyQualified = matchingStrategies.some(item => item.provisional !== true);
+    const isProvisional = history.length < 2 || matchingStrategies.some(item => item.provisional === true);
+    const strategyQualified = history.length >= 2 && matchingStrategies.some(item => item.provisional !== true);
     // Le seuil d'historique dépend de la stratégie (8 pour Avion/Spéciales,
     // 12 pour Millionnaire/Icônes, 24 pour Easy Lazy). Ne pas afficher
     // "history_not_usable" comme blocage lorsqu'une stratégie a déjà validé
@@ -1843,7 +1852,7 @@ async function getRadarV2(url, env) {
     const blocked = !trade.valid || hardRiskFlags.length > 0;
     // Une carte provisoire reste strictement en surveillance, même si le calcul
     // de prix semble valide : l'historique ne permet pas encore un signal.
-    const bucket = isProvisional ? "watchlist" : blocked ? "avoid" :
+    const bucket = !trade.valid ? "no_data" : isProvisional ? "watchlist" : blocked ? "avoid" :
       trade.referenceTargetReached ? "opportunity_to_verify" : "watchlist";
     if (isProvisional) {
       trade.provisional = true;
@@ -1878,16 +1887,20 @@ async function getRadarV2(url, env) {
   const watchlist = cards.filter(card => card.bucket === "watchlist").length;
   const blocked = cards.filter(card => card.bucket === "avoid").length;
   // Limite la réponse mobile sans supprimer de données en base.
-  const requestedLimit = Number(url.searchParams.get("limit") || 250);
+  const requestedLimit = Number(url.searchParams.get("limit") || 500);
   const responseLimit = Number.isFinite(requestedLimit)
     ? Math.max(1, Math.min(500, Math.floor(requestedLimit)))
-    : 250;
-  const returnedCards = cards.slice(0, responseLimit);
+    : 500;
+  const returnedCards = cards.slice(offset, offset + responseLimit);
 
   return {
     ok: true, version: VERSION, radar: "V2", strategy: strategyFilter,
-    count: returnedCards.length, totalCandidates, truncated: totalCandidates > returnedCards.length,
+    count: returnedCards.length, totalCandidates, offset,
+    nextOffset: offset + returnedCards.length < totalCandidates ? offset + returnedCards.length : null,
+    truncated: offset + returnedCards.length < totalCandidates,
     opportunitiesToVerify, watchlist, blocked,
+    noData: cards.filter(card => card.bucket === "no_data").length,
+    view: overview ? "all" : "strategies",
     generatedAt: new Date().toISOString(), source: "FUT.GG PS5 Dynamic",
     responseLimit,
     warning: "Prix de référence publiés par FUT.GG, pas des annonces en direct. Le prix d'achat maximum est un seuil à vérifier sur le marché PS5 en jeu. Aucune carte n'est déclarée achetable automatiquement.",
