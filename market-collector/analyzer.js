@@ -10,7 +10,7 @@ const now=time(options.now)??Date.now(),mp=options.minProfit==null?null:Math.max
 const seenScans=new Set();
 const valid=(Array.isArray(captures)?captures:[]).filter(c=>c&&Array.isArray(c.rows)&&time(c.capturedAt)!==null).map(c=>({...c,_time:time(c.capturedAt),_level:Number(c.maxBuy)})).filter(c=>Number.isFinite(c._level)&&c._level>0).sort((a,b)=>a._time-b._time).filter(c=>{
 const signature=c.rows.map(r=>cardKey(r)+"|"+Number(r.buyNow||0)).sort().join(";");
-const fingerprint=c._level+"::"+signature;
+const fingerprint=signature;
 if(seenScans.has(fingerprint))return false;
 seenScans.add(fingerprint);return true;
 });
