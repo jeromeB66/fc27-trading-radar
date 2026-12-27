@@ -1742,10 +1742,10 @@ function v3Decision(card, strategyFilter) {
   const used = Number(profile.usedObservations) || 0;
   const minHistory = Number(config.minHistory) || 8;
   const historyRatio = Math.min(1, used / minHistory);
-  const age = Number(profile.ageMinutes);
-  const volatility = Number(profile.volatility);
+  const age = profile.ageMinutes == null ? NaN : Number(profile.ageMinutes);
+  const volatility = profile.volatility == null ? NaN : Number(profile.volatility);
   const riskFlags = Array.isArray(trade.riskFlags) ? [...trade.riskFlags] : [];
-  const gap = Number(trade.priceReferenceGapPercent);
+  const gap = trade.priceReferenceGapPercent == null ? NaN : Number(trade.priceReferenceGapPercent);
   let confidence = 20 + Math.round(historyRatio * 25);
   if (profile.freshness === "fresh") confidence += 20;
   else if (profile.freshness === "aging") confidence += 10;
@@ -1755,7 +1755,7 @@ function v3Decision(card, strategyFilter) {
   }
   if (Number.isFinite(gap)) confidence += gap < 15 ? 10 : gap < 35 ? 5 : 0;
   if (!profile.latestIsAnomaly) confidence += 5;
-  if (Number.isFinite(Number(profile.variation6h)) && Number(profile.variation6h) > -12) confidence += 5;
+  if (profile.variation6h != null && Number.isFinite(Number(profile.variation6h)) && Number(profile.variation6h) > -12) confidence += 5;
   confidence = Math.max(0, Math.min(100, confidence));
   const missing = !trade.valid || !Number.isFinite(Number(profile.currentPrice)) ||
     !Number.isFinite(Number(trade.sellTarget)) || !Number.isFinite(Number(trade.maxBuy));
@@ -1816,6 +1816,13 @@ async function getRadarV3(url, env) {
       decision.signal === "avoid" ? "avoid" :
       decision.signal === "no_data" ? "no_data" : "watchlist";
     return { ...card, decision, bucket, marketStatus: decision.executionStatus };
+  });
+  const signalOrder = { check: 0, watch: 1, avoid: 2, no_data: 3 };
+  cards.sort((a, b) => {
+    const order = signalOrder[a.decision.signal] - signalOrder[b.decision.signal];
+    if (order) return order;
+    if (b.decision.confidence !== a.decision.confidence) return b.decision.confidence - a.decision.confidence;
+    return Number(b.trade?.profitAtMaxBuy || 0) - Number(a.trade?.profitAtMaxBuy || 0);
   });
   const counts = { check: 0, watch: 0, avoid: 0, no_data: 0 };
   for (const card of cards) {
