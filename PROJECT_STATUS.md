@@ -32,8 +32,10 @@ Construire une application mobile-first d'achat-revente FC27 Ultimate Team sur P
 
 - Worker source sur GitHub : **2.5.1**, commit de correction le plus récent du moteur : `d52671bc16c789ab0a8bcd4677e2c29a804f30bd`.
 - Version précédemment vérifiée sur le Worker de test en ligne : **2.5.0**. La 2.5.1 est enregistrée dans GitHub mais son déploiement Cloudflare n'a pas été confirmé.
-- Dernière correction frontend : commit `7f647d5f0ba12ae4ec4a8dc313186fe43d574055` — correction d'un identifiant HTML dupliqué qui faisait entrer en collision le compteur « Échangeables » et le menu de statut des cartes dans Mon Club.
-- La correction frontend est sur `main`; vérifier la publication GitHub Pages avant de supposer qu'elle est visible sur le téléphone.
+- Dernières corrections frontend sur `main` :
+  - `7f647d5f0ba12ae4ec4a8dc313186fe43d574055` — correction d'un identifiant HTML dupliqué entre le compteur « Échangeables » et le menu de statut de Mon Club.
+  - `56b8a882277fb32e61ca67381c03ec1c1bdb16f8` — les changements de filtres radar ne relancent plus les appels coûteux d'analytics et de diagnostic ; ces données ne sont rechargées qu'à l'ouverture ou lors d'un rafraîchissement manuel.
+- Vérifier la publication GitHub Pages avant de supposer que ces corrections sont visibles sur le téléphone.
 
 ## Données et collecte
 
@@ -80,6 +82,8 @@ Les seuils sont calculés sur les observations conservées après nettoyage des 
 - Syntaxe JavaScript du frontend : OK.
 - Identifiants DOM référencés par le frontend : aucun manquant.
 - Identifiants HTML dupliqués : aucun après le correctif `clubTradeableCount`.
+- Contrôle des références DOM du frontend : aucun identifiant manquant.
+- Réduction des lectures D1 côté interface : changement de tactique / bénéfice minimum = un appel radar, sans recharger analytics et diagnostics.
 - Tests unitaires locaux du moteur :
   - seuil Avion 8 : OK ;
   - seuil Millionnaire 12 : OK ;
