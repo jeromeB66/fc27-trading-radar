@@ -1736,8 +1736,13 @@ async function getRadar(url, env) {
 function v3Decision(card, strategyFilter) {
   const profile = card.profile || {};
   const trade = card.trade || {};
+  const category = card.category || "other";
   const strategy = card.bestStrategy || {};
-  const strategyKey = strategy.key || strategyFilter || "avion";
+  let strategyKey = strategy.key || strategyFilter || "avion";
+  if (strategyKey === "all" || strategyKey === "overview") {
+    strategyKey = category === "specials" ? "specials" :
+      category === "icons" ? "icons" : category === "gold" ? "gold" : "avion";
+  }
   const config = V2_STRATEGIES[strategyKey] || V2_STRATEGIES.avion;
   const used = Number(profile.usedObservations) || 0;
   const minHistory = Number(config.minHistory) || 8;
@@ -1746,6 +1751,7 @@ function v3Decision(card, strategyFilter) {
   const volatility = profile.volatility == null ? NaN : Number(profile.volatility);
   const riskFlags = Array.isArray(trade.riskFlags) ? [...trade.riskFlags] : [];
   const gap = trade.priceReferenceGapPercent == null ? NaN : Number(trade.priceReferenceGapPercent);
+  const historyQualified = used >= minHistory && strategy.provisional !== true;
   let confidence = 20 + Math.round(historyRatio * 25);
   if (profile.freshness === "fresh") confidence += 20;
   else if (profile.freshness === "aging") confidence += 10;
@@ -1756,11 +1762,14 @@ function v3Decision(card, strategyFilter) {
   if (Number.isFinite(gap)) confidence += gap < 15 ? 10 : gap < 35 ? 5 : 0;
   if (!profile.latestIsAnomaly) confidence += 5;
   if (profile.variation6h != null && Number.isFinite(Number(profile.variation6h)) && Number(profile.variation6h) > -12) confidence += 5;
+  if (!historyQualified) confidence = Math.min(confidence, 59);
+  if (profile.freshness !== "fresh") confidence = Math.min(confidence, 69);
   confidence = Math.max(0, Math.min(100, confidence));
   const missing = !trade.valid || !Number.isFinite(Number(profile.currentPrice)) ||
     !Number.isFinite(Number(trade.sellTarget)) || !Number.isFinite(Number(trade.maxBuy));
-  const hardRisks = riskFlags.filter(flag => flag !== "price_not_fresh");
-  const historyQualified = used >= minHistory && !strategy.provisional;
+  const hardRisks = riskFlags.filter(flag =>
+    flag !== "price_not_fresh" && flag !== "history_not_usable"
+  );
   const referenceSafe = !trade.priceReferenceDivergence &&
     (!Number.isFinite(gap) || gap < 35);
   const targetReached = trade.referenceTargetReached === true;
@@ -1774,7 +1783,9 @@ function v3Decision(card, strategyFilter) {
     reason = "Risque détecté : " + (hardRisks.join(", ") || "référence de prix incohérente") + ".";
   } else if (!historyQualified || profile.freshness !== "fresh") {
     signal = "watch";
-    reason = "Historique ou fraîcheur insuffisant : surveillance uniquement.";
+    reason = !historyQualified
+      ? "Historique insuffisant pour qualifier cette carte : surveillance uniquement."
+      : "Prix trop ancien : surveillance uniquement.";
   } else if (targetReached && confidence >= 75) {
     signal = "check";
     reason = "Seuil d'achat théorique atteint. Vérifier les annonces PS5 en jeu avant tout achat.";
@@ -1790,6 +1801,7 @@ function v3Decision(card, strategyFilter) {
     confidence,
     confidenceLevel: confidence >= 80 ? "high" : confidence >= 60 ? "medium" : "low",
     reason,
+    strategyUsed: strategyKey,
     historyQualified,
     referenceSafe,
     targetReached,
