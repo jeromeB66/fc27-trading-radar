@@ -1,28 +1,30 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FC27 Market Collector</title>
-  <style>
-    body{font:14px system-ui,sans-serif;width:300px;margin:0;padding:16px;background:#111827;color:#f9fafb}
-    h1{font-size:17px;margin:0 0 8px}p{color:#cbd5e1;line-height:1.4}
-    button{width:100%;padding:10px;margin:6px 0;border:0;border-radius:7px;font-weight:650;cursor:pointer;background:#d1a83b;color:#111827}
-    button.secondary{background:#374151;color:#f9fafb}button:disabled{opacity:.5;cursor:default}
-    #status{min-height:42px;font-size:13px;color:#cbd5e1;white-space:pre-line}
-    .count{font-size:24px;font-weight:750;margin:8px 0}
-    .hint{font-size:12px;color:#94a3b8}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FC27 Market Collector</title>
+<style>
+body{font:14px system-ui,sans-serif;width:360px;max-height:620px;overflow:auto;margin:0;padding:16px;background:#111827;color:#f9fafb;box-sizing:border-box}
+h1{font-size:17px;margin:0 0 8px}p{color:#cbd5e1;line-height:1.4}
+button{width:100%;padding:10px;margin:6px 0;border:0;border-radius:7px;font-weight:650;cursor:pointer;background:#d1a83b;color:#111827}
+button.secondary{background:#374151;color:#f9fafb}button:disabled{opacity:.5;cursor:default}
+#status{min-height:36px;font-size:12px;color:#cbd5e1;white-space:pre-line}
+.count{font-size:24px;font-weight:750;margin:8px 0}.hint{font-size:11px;color:#94a3b8}
+#results{margin-top:10px}.summary{font-size:12px}.result{border-top:1px solid #374151;padding:9px 0}.result strong{display:block;font-size:13px}.result p{margin:4px 0;font-size:12px}.result small{display:block;color:#9ca3af;font-size:11px;line-height:1.35}
+.state{display:inline-block;margin-top:4px;padding:2px 6px;border-radius:4px;background:#374151;color:#e5e7eb;font-size:10px;font-weight:700}.state.good{background:#14532d;color:#dcfce7}
+</style>
 </head>
 <body>
-  <h1>FC27 Market Collector</h1>
-  <p>Effectue une recherche manuelle sur le marché EA, puis capture les annonces visibles.</p>
-  <div class="count" id="count">0 annonce</div>
-  <button id="capture">Capturer les annonces affichées</button>
-  <button class="secondary" id="export">Exporter les captures JSON</button>
-  <button class="secondary" id="clear">Effacer les captures locales</button>
-  <p id="status">Aucune capture pour le moment.</p>
-  <p class="hint">Lecture seule. Aucun achat, enchère ou clic sur le marché n'est automatisé.</p>
-  <script src="popup.js"></script>
-</body>
-</html>
+<h1>FC27 Market Collector</h1>
+<p>Fais plusieurs recherches manuelles au même plafond Max Buy, puis capture les annonces visibles.</p>
+<div class="count" id="count">0 annonce</div>
+<button id="capture">Capturer les annonces affichées</button>
+<button id="analyze" class="secondary" disabled>Analyser les captures</button>
+<button id="export" class="secondary" disabled>Exporter les captures JSON</button>
+<button id="clear" class="secondary" disabled>Effacer les captures locales</button>
+<p id="status">Aucune capture pour le moment.</p>
+<div id="results"></div>
+<p class="hint">Lecture seule. Aucun achat ni enchère automatisé. Les références FUT.GG PS5 sont indicatives ; les candidates doivent être vérifiées dans EA.</p>
+<script src="analyzer.js"></script>
+<script src="popup.js"></script>
+</body></html>
