@@ -3,16 +3,26 @@
   "name": "FC27 Market Collector",
   "version": "1.0.0",
   "description": "Capture les annonces visibles du marché EA FC 27, sans achat ni automatisation.",
-  "permissions": ["activeTab", "storage"],
-  "host_permissions": ["https://www.ea.com/ea-sports-fc/ultimate-team/web-app/*"],
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.ea.com/ea-sports-fc/ultimate-team/web-app/*",
+    "https://fc27-market-radar-test.jeromeblay.workers.dev/*"
+  ],
   "action": {
     "default_title": "FC27 Market Collector",
     "default_popup": "popup.html"
   },
   "content_scripts": [
     {
-      "matches": ["https://www.ea.com/ea-sports-fc/ultimate-team/web-app/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://www.ea.com/ea-sports-fc/ultimate-team/web-app/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ]
