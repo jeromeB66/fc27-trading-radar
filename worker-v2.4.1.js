@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "3.0.1";
+const VERSION = "3.0.2";
 
 const PLATFORM = "PS5";
 
@@ -2334,6 +2334,7 @@ export default {
             "/v2/collect",
 
             "/v2/cards",
+            "/v2/cards/batch (POST)",
 
             "/v2/card?id=231747",
 
