@@ -10,6 +10,8 @@ assert.equal(r.current.medianProfit,Math.floor(1200*(1-TAX_RATE))-735);assert.eq
 assert.equal(analyze(captures,{},opts)[0].decision,"no_reference");
 assert.equal(analyze(captures,prices,{now:base+20*60000})[0].decision,"stale");
 assert.equal(analyze(captures.slice(0,2),prices,opts)[0].decision,"collect_more");
-const contested=captures.map((c,i)=>({...c,rows:Array.from({length:i===0?5:1},(_,j)=>({name:"Test Player",rating:80,buyNow:700+j,leftSec:1500-j}))}));
+const repeated=Array.from({length:5},(_,i)=>({...captures[0],capturedAt:new Date(base+i*12000).toISOString()}));
+assert.equal(analyze(repeated,prices,opts)[0].decision,"collect_more","identical snapshots must not fake five searches");
+const contested=captures.map((c,i)=>({...c,rows:Array.from({length:i===0?5:1},(_,j)=>({name:"Test Player",rating:80,buyNow:700+i*3+j,leftSec:1500-i*10-j}))}));
 assert.equal(analyze(contested,prices,opts)[0].decision,"contested");
-console.log("PASS: tax, net margin, strict 5-scan gate, missing reference, stale data and contested supply.");
+console.log("PASS: tax, net margin, 5 distinct snapshots, missing reference, stale data, insufficient history, duplicate capture rejection and contested supply.");
