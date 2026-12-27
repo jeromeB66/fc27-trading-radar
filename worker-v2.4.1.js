@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.6.0";
+const VERSION = "2.6.1";
 
 const PLATFORM = "PS5";
 
@@ -622,6 +622,10 @@ function v2EvaluateStrategy(card, profile) {
       volatility > strategy.maxVolatility
 
     ) continue;
+
+    // Easy Lazy est une tactique réservée aux cartes promotionnelles spéciales.
+    // Les cartes rares standard ne doivent jamais y apparaître.
+    if (key === "easy_lazy" && category !== "specials") continue;
 
     if (
 
