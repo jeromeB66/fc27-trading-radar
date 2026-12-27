@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.6.4";
+const VERSION = "2.6.5";
 
 const PLATFORM = "PS5";
 
@@ -1750,7 +1750,7 @@ async function getRadarV2(url, env) {
       c.card_id, c.name, c.rating, c.rarity_name, c.source_group,
       p.price, p.captured_at
     FROM cards c
-    INNER JOIN price_snapshots p ON p.card_id = c.card_id
+    LEFT JOIN price_snapshots p ON p.card_id = c.card_id
       AND p.source = 'FUT.GG PS5 Dynamic'
       AND datetime(p.captured_at) >= datetime('now', '-8 days')
     ORDER BY c.card_id ASC, p.captured_at ASC, p.id ASC
@@ -1769,7 +1769,11 @@ async function getRadarV2(url, env) {
       };
       histories.set(row.card_id, entry);
     }
-    entry.history.push({ price: row.price, captured_at: row.captured_at });
+    // Une ligne LEFT JOIN sans snapshot conserve la carte au catalogue,
+    // mais ne crée jamais de faux relevé de prix.
+    if (row.price !== null && row.price !== undefined && row.captured_at) {
+      entry.history.push({ price: row.price, captured_at: row.captured_at });
+    }
   }
 
   const cards = [];
@@ -1872,7 +1876,7 @@ async function getRadarV2(url, env) {
     });
   }
 
-  const bucketOrder = { opportunity_to_verify: 0, watchlist: 1, avoid: 2 };
+  const bucketOrder = { opportunity_to_verify: 0, watchlist: 1, avoid: 2, no_data: 3 };
   cards.sort((a, b) => {
     const bucketDiff = bucketOrder[a.bucket] - bucketOrder[b.bucket];
     if (bucketDiff) return bucketDiff;
