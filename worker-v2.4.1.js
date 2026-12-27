@@ -1599,23 +1599,66 @@ async function getCards(url, env) {
   };
 
 }
-// Recherche groupée du catalogue pour le radar mobile.
+// Recherche groupée du catalogue mobile : un seul passage D1, quel que soit
+// le nombre de cartes demandées (au lieu d'une requête SQL par joueur).
 async function getCardsBatch(request, env) {
-  let payload; try { payload = await request.json(); } catch { return { ok:false, error:'JSON invalide.' }; }
+  let payload;
+  try { payload = await request.json(); }
+  catch { return { ok: false, error: "JSON invalide." }; }
+
   const wanted = Array.isArray(payload?.cards) ? payload.cards : [];
-  const clean = [...new Map(wanted.filter(x => x && typeof x.name === 'string' && x.name.trim() && Number.isFinite(Number(x.rating))).map(x => [String(x.name).trim().toLowerCase()+'|'+Number(x.rating), {name:String(x.name).trim().slice(0,100),rating:Math.floor(Number(x.rating))}])).values()].slice(0,150);
-  if (!clean.length) return { ok:true, count:0, cards:[] };
-  const output = [];
-  for (let i=0;i<clean.length;i+=25) {
-    const batch=clean.slice(i,i+25), clauses=batch.map(()=>'(c.rating = ? AND c.name LIKE ?)'), params=[];
-    for (const item of batch) params.push(item.rating,'%'+item.name+'%');
-    const sql = 'SELECT c.card_id,c.name,c.rating,c.card_type,c.position,c.league,c.nation,c.platform,c.rarity_id,c.rarity_name,c.source_group,' +
-      '(SELECT p.price FROM price_snapshots p WHERE p.card_id=c.card_id AND p.source=? ORDER BY p.id DESC LIMIT 1) AS current_price ' +
-      'FROM cards c WHERE ' + clauses.join(' OR ') + ' ORDER BY c.rating DESC,c.name ASC';
-    const result=await env.DB.prepare(sql).bind('FUT.GG PS5 Dynamic',...params).all();
-    output.push(...(result.results||[]));
-  }
-  return {ok:true,count:output.length,requested:clean.length,cards:output};
+  const clean = [...new Map(
+    wanted
+      .filter(x => x && typeof x.name === "string" && x.name.trim() &&
+        Number.isFinite(Number(x.rating)))
+      .map(x => {
+        const name = String(x.name).trim().slice(0, 100);
+        const rating = Math.floor(Number(x.rating));
+        return [name.toLowerCase() + "|" + rating, { name, rating }];
+      })
+  ).values()].slice(0, 150);
+
+  if (!clean.length) return { ok: true, count: 0, requested: 0, cards: [] };
+
+  // json_each est fourni par SQLite/D1. Le catalogue est parcouru une fois,
+  // puis comparé à la liste JSON en mémoire côté moteur SQL.
+  const sql = `
+    WITH wanted AS (
+      SELECT
+        json_extract(value, '$.name') AS wanted_name,
+        CAST(json_extract(value, '$.rating') AS INTEGER) AS wanted_rating
+      FROM json_each(?)
+    )
+    SELECT
+      c.card_id, c.name, c.rating, c.card_type, c.position, c.league,
+      c.nation, c.platform, c.rarity_id, c.rarity_name, c.source_group,
+      (
+        SELECT p.price
+        FROM price_snapshots p
+        WHERE p.card_id = c.card_id
+          AND p.source = 'FUT.GG PS5 Dynamic'
+        ORDER BY p.id DESC
+        LIMIT 1
+      ) AS current_price
+    FROM cards c
+    WHERE EXISTS (
+      SELECT 1 FROM wanted w
+      WHERE c.rating = w.wanted_rating
+        AND lower(c.name) LIKE '%' || lower(w.wanted_name) || '%'
+    )
+    ORDER BY c.rating DESC, c.name ASC
+  `;
+
+  const result = await env.DB.prepare(sql)
+    .bind(JSON.stringify(clean))
+    .all();
+
+  return {
+    ok: true,
+    count: (result.results || []).length,
+    requested: clean.length,
+    cards: result.results || []
+  };
 }
 async function getCard(url, env) {
 
