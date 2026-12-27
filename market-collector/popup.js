@@ -64,7 +64,10 @@ $("capture").addEventListener("click",async()=>{
  $("capture").disabled=true;$("status").textContent="Lecture de la page EA…";
  try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.id||!tab.url?.startsWith("https://www.ea.com/ea-sports-fc/ultimate-team/web-app/"))throw new Error("Ouvre d'abord le marché des transferts EA FC 27 dans cet onglet.");
  const result=await chrome.tabs.sendMessage(tab.id,{type:"FC27_CAPTURE_VISIBLE_MARKET"});if(!result?.ok)throw new Error(result?.error||"La capture a échoué.");if(!result.rows?.length)throw new Error("Aucune annonce Buy Now détectée. Lance une recherche et vérifie que les résultats sont affichés.");
- const captures=await getCaptures();captures.push({schema:"fc27-market-capture-v1",capturedAt:result.capturedAt,pageUrl:result.pageUrl,maxBuy:result.maxBuy??null,rows:result.rows});await chrome.storage.local.set({[STORAGE_KEY]:captures.slice(-500)});await refreshCount();$("status").textContent=result.rows.length+" annonces enregistrées · plafond Max Buy : "+(result.maxBuy?result.maxBuy.toLocaleString("fr-FR"):"non détecté")+".";
+ if(!Number.isFinite(Number(result.maxBuy))||Number(result.maxBuy)<=0)throw new Error("Annonces détectées, mais plafond Max Buy introuvable. Capture refusée pour éviter une analyse faussée. Diagnostics : "+JSON.stringify(result.diagnostics||{}));
+ const usable=result.rows.filter(r=>r.name&&r.name!=="Inconnu"&&Number.isFinite(Number(r.rating)));
+ if(!usable.length)throw new Error("Les annonces sont détectées mais aucun nom + note n'est lisible. Capture refusée. Diagnostics : "+JSON.stringify(result.diagnostics||{}));
+ const captures=await getCaptures();captures.push({schema:"fc27-market-capture-v1",capturedAt:result.capturedAt,pageUrl:result.pageUrl,maxBuy:Number(result.maxBuy),rows:usable,diagnostics:result.diagnostics||null});await chrome.storage.local.set({[STORAGE_KEY]:captures.slice(-500)});await refreshCount();$("status").textContent=usable.length+" annonces exploitables enregistrées (sur "+result.rows.length+") · Max Buy "+Number(result.maxBuy).toLocaleString("fr-FR")+" · noms "+(result.diagnostics?.withName??"?")+"/"+(result.diagnostics?.visibleRows??"?")+".";
  }catch(error){$("status").textContent=String(error?.message||error);}finally{$("capture").disabled=false;}
 });
 $("analyze").addEventListener("click",async()=>{
