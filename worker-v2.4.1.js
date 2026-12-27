@@ -2394,7 +2394,8 @@ export default {
             "/v2/collect",
 
             "/v2/cards",
-            "/v2/cards/batch (POST)",\n            "/v2/mobile-captures (GET/POST)",
+            "/v2/cards/batch (POST)",
+            "/v2/mobile-captures (GET/POST)",
 
             "/v2/card?id=231747",
 
@@ -2455,7 +2456,11 @@ export default {
 
       }
 
-      if (url.pathname === "/v2/mobile-captures" && (request.method === "GET" || request.method === "POST")) {\n        return json(await mobileCaptures(request, env, request.method));\n      }\n\n      if (url.pathname === "/v2/cards/batch" && request.method === "POST") {
+      if (url.pathname === "/v2/mobile-captures" && (request.method === "GET" || request.method === "POST")) {
+        return json(await mobileCaptures(request, env, request.method));
+      }
+
+      if (url.pathname === "/v2/cards/batch" && request.method === "POST") {
         return json(await getCardsBatch(request, env));
       }
 
