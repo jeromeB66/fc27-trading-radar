@@ -1782,7 +1782,7 @@ async function getRadarV2(url, env) {
       ...card, profile, strategies: matchingStrategies,
       bestStrategy: matchingStrategies[0], trade, bucket,
       marketStatus: isProvisional ? "reference_history_building" :
-        profile.freshness === "fresh" && profile.historyStatus === "usable"
+        profile.freshness === "fresh" && strategyQualified
           ? "reference_fresh_verify_in_game" : "reference_history_building",
       priceSource: "FUT.GG PS5 Dynamic",
       priceIsLiveListing: false,
