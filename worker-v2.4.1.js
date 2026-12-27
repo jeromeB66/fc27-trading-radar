@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.4.9";
+const VERSION = "2.5.0";
 
 const PLATFORM = "PS5";
 
@@ -331,11 +331,12 @@ function v2BuildMarketProfile(history, now = Date.now()) {
 
   );
 
+  // Rotation sur 5 lots : une carte revient environ toutes les 5 heures.
   const freshness =
 
-    ageMinutes <= 90 ? "fresh" :
+    ageMinutes <= 330 ? "fresh" :
 
-    ageMinutes <= 180 ? "aging" :
+    ageMinutes <= 390 ? "aging" :
 
     "stale";
 
@@ -1784,14 +1785,25 @@ async function getRadarV2(url, env) {
     return (b.bestStrategy?.score || 0) - (a.bestStrategy?.score || 0);
   });
 
+  const totalCandidates = cards.length;
+  const opportunitiesToVerify = cards.filter(card => card.bucket === "opportunity_to_verify").length;
+  const watchlist = cards.filter(card => card.bucket === "watchlist").length;
+  const blocked = cards.filter(card => card.bucket === "avoid").length;
+  // Limite la réponse mobile sans supprimer de données en base.
+  const requestedLimit = Number(url.searchParams.get("limit") || 250);
+  const responseLimit = Number.isFinite(requestedLimit)
+    ? Math.max(1, Math.min(500, Math.floor(requestedLimit)))
+    : 250;
+  const returnedCards = cards.slice(0, responseLimit);
+
   return {
-    ok: true, version: VERSION, radar: "V2", strategy: strategyFilter, count: cards.length,
-    opportunitiesToVerify: cards.filter(card => card.bucket === "opportunity_to_verify").length,
-    watchlist: cards.filter(card => card.bucket === "watchlist").length,
-    blocked: cards.filter(card => card.bucket === "avoid").length,
+    ok: true, version: VERSION, radar: "V2", strategy: strategyFilter,
+    count: returnedCards.length, totalCandidates, truncated: totalCandidates > returnedCards.length,
+    opportunitiesToVerify, watchlist, blocked,
     generatedAt: new Date().toISOString(), source: "FUT.GG PS5 Dynamic",
+    responseLimit,
     warning: "Prix de référence publiés par FUT.GG, pas des annonces en direct. Le prix d'achat maximum est un seuil à vérifier sur le marché PS5 en jeu. Aucune carte n'est déclarée achetable automatiquement.",
-    cards
+    cards: returnedCards
   };
 }
 async function getRadarDiagnostics(env) {
