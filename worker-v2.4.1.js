@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.4.8";
+const VERSION = "2.4.9";
 
 const PLATFORM = "PS5";
 
@@ -1795,56 +1795,48 @@ async function getRadarV2(url, env) {
   };
 }
 async function getRadarDiagnostics(env) {
-  const summary = await env.DB.prepare(`
-    WITH per_card AS (
-      SELECT card_id, COUNT(*) AS observations, MAX(captured_at) AS last_update
-      FROM price_snapshots
-      WHERE source = 'FUT.GG PS5 Dynamic'
-      GROUP BY card_id
-    )
-    SELECT
-      COUNT(*) AS cardsWithPrices,
-      COALESCE(SUM(observations), 0) AS totalSnapshots,
-      ROUND(AVG(observations), 2) AS averageObservations,
-      SUM(CASE WHEN observations = 1 THEN 1 ELSE 0 END) AS oneObservation,
-      SUM(CASE WHEN observations BETWEEN 2 AND 7 THEN 1 ELSE 0 END) AS twoToSeven,
-      SUM(CASE WHEN observations BETWEEN 8 AND 11 THEN 1 ELSE 0 END) AS eightToEleven,
-      SUM(CASE WHEN observations BETWEEN 12 AND 23 THEN 1 ELSE 0 END) AS twelveToTwentyThree,
-      SUM(CASE WHEN observations >= 24 THEN 1 ELSE 0 END) AS twentyFourPlus,
-      SUM(CASE WHEN datetime(last_update) >= datetime('now', '-6 hours') THEN 1 ELSE 0 END) AS updatedLastSixHours,
-      MAX(last_update) AS lastUpdate
-    FROM per_card
-  `).first();
+  // Une seule agrégation D1. Le résumé et les tranches sont calculés en mémoire
+  // à partir du résultat groupé, sans relire price_snapshots une seconde fois.
+  const result = await env.DB.prepare(
+    "SELECT card_id, COUNT(*) AS observations, MAX(captured_at) AS last_update " +
+    "FROM price_snapshots WHERE source = ? GROUP BY card_id"
+  ).bind("FUT.GG PS5 Dynamic").all();
 
-  const distribution = await env.DB.prepare(`
-    WITH per_card AS (
-      SELECT card_id, COUNT(*) AS observations
-      FROM price_snapshots
-      WHERE source = 'FUT.GG PS5 Dynamic'
-      GROUP BY card_id
-    )
-    SELECT
-      CASE
-        WHEN observations = 1 THEN '1'
-        WHEN observations BETWEEN 2 AND 7 THEN '2-7'
-        WHEN observations BETWEEN 8 AND 11 THEN '8-11'
-        WHEN observations BETWEEN 12 AND 23 THEN '12-23'
-        ELSE '24+'
-      END AS historyBand,
-      COUNT(*) AS cards
-    FROM per_card
-    GROUP BY historyBand
-    ORDER BY MIN(observations)
-  `).all();
-
+  const rows = result.results || [];
+  const summary = {
+    cardsWithPrices: rows.length,
+    totalSnapshots: 0,
+    averageObservations: 0,
+    oneObservation: 0,
+    twoToSeven: 0,
+    eightToEleven: 0,
+    twelveToTwentyThree: 0,
+    twentyFourPlus: 0,
+    updatedLastSixHours: 0,
+    lastUpdate: null
+  };
+  const bands = { "1": 0, "2-7": 0, "8-11": 0, "12-23": 0, "24+": 0 };
+  for (const row of rows) {
+    const count = Number(row.observations) || 0;
+    summary.totalSnapshots += count;
+    if (count === 1) { summary.oneObservation++; bands["1"]++; }
+    else if (count <= 7) { summary.twoToSeven++; bands["2-7"]++; }
+    else if (count <= 11) { summary.eightToEleven++; bands["8-11"]++; }
+    else if (count <= 23) { summary.twelveToTwentyThree++; bands["12-23"]++; }
+    else { summary.twentyFourPlus++; bands["24+"]++; }
+    if (row.last_update && (!summary.lastUpdate || row.last_update > summary.lastUpdate)) summary.lastUpdate = row.last_update;
+    if (row.last_update && Date.parse(row.last_update) >= Date.now() - 6 * 60 * 60 * 1000) summary.updatedLastSixHours++;
+  }
+  summary.averageObservations = rows.length ? Math.round((summary.totalSnapshots / rows.length) * 100) / 100 : 0;
+  const distribution = Object.entries(bands).filter(([, cards]) => cards > 0).map(([historyBand, cards]) => ({ historyBand, cards }));
   return {
     ok: true,
     version: VERSION,
     source: "FUT.GG PS5 Dynamic",
     summary,
-    distribution: distribution.results || [],
+    distribution,
     strategyMinimums: { avion: 8, millionaire: 12, icons: 12, easy_lazy: 24, specials: 8 },
-    note: "Diagnostic en lecture seule : aucune donnée modifiée."
+    note: "Diagnostic en lecture seule : une seule agrégation D1."
   };
 }
 
