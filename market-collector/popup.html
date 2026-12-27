@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FC27 Market Collector</title>
+  <style>
+    body{font:14px system-ui,sans-serif;width:300px;margin:0;padding:16px;background:#111827;color:#f9fafb}
+    h1{font-size:17px;margin:0 0 8px}p{color:#cbd5e1;line-height:1.4}
+    button{width:100%;padding:10px;margin:6px 0;border:0;border-radius:7px;font-weight:650;cursor:pointer;background:#d1a83b;color:#111827}
+    button.secondary{background:#374151;color:#f9fafb}button:disabled{opacity:.5;cursor:default}
+    #status{min-height:42px;font-size:13px;color:#cbd5e1;white-space:pre-line}
+    .count{font-size:24px;font-weight:750;margin:8px 0}
+    .hint{font-size:12px;color:#94a3b8}
+  </style>
+</head>
+<body>
+  <h1>FC27 Market Collector</h1>
+  <p>Effectue une recherche manuelle sur le marché EA, puis capture les annonces visibles.</p>
+  <div class="count" id="count">0 annonce</div>
+  <button id="capture">Capturer les annonces affichées</button>
+  <button class="secondary" id="export">Exporter les captures JSON</button>
+  <button class="secondary" id="clear">Effacer les captures locales</button>
+  <p id="status">Aucune capture pour le moment.</p>
+  <p class="hint">Lecture seule. Aucun achat, enchère ou clic sur le marché n'est automatisé.</p>
+  <script src="popup.js"></script>
+</body>
+</html>
