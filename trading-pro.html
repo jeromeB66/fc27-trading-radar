@@ -158,26 +158,34 @@ function renderRadar(){
   $("buyPrice").focus();
  }));
 }
-async function loadRadar(){
+let overviewLoaded=false;
+async function loadRadar(refreshOverview=false){
  $("reload").disabled=true;$("connection").textContent="Actualisation des données…";
  try{
   const selected=[...document.querySelectorAll(".strategy-check:checked")].map(x=>x.value);
   if(!selected.length){radarCards=[];$("signals").textContent="0";$("connection").textContent="Coche au moins une tactique pour lancer le radar.";renderRadar();return;}
   const minProfit=Math.max(0,Number($("minprofit").value)||0);
   const strategy=selected.length===5?"all":selected.join(",");
-  const [health,analytics,result,diagnostics]=await Promise.all([
-   api("/v2/health"),api("/v2/analytics"),
-   api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit),
-   api("/v2/radar-diagnostics")
-  ]);
+  let result;
+  if(refreshOverview||!overviewLoaded){
+   const [health,analytics,diagnostics,radar]=await Promise.all([
+    api("/v2/health"),api("/v2/analytics"),api("/v2/radar-diagnostics"),
+    api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit)
+   ]);
+   $("catalogue").textContent=fmt(health.cards);
+   $("priced").textContent=fmt(analytics.totals?.futggCardsWithPrices);
+   const hist=diagnostics.summary||{},ready8=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0),ready12=Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0),ready24=Number(hist.twentyFourPlus||0);
+   const historyNote="Historique : "+fmt(hist.oneObservation)+" cartes à 1 relevé · "+fmt(hist.twoToSeven)+" entre 2 et 7. Seuils atteints : Avion/Spéciales "+fmt(ready8)+" · Millionnaire/Icônes "+fmt(ready12)+" · Easy Lazy "+fmt(ready24)+".";
+   const total=Number(hist.cardsWithPrices)||1,progress=[["Avion",ready8,8],["Spéciales",ready8,8],["Millionnaire",ready12,12],["Icônes",ready12,12],["Easy Lazy",ready24,24]];
+   $("historyProgress").innerHTML=progress.map(([label,count,threshold])=>'<div class="progress-row"><span>'+label+'</span><div class="progress-track"><div class="progress-fill" style="width:'+Math.min(100,count/total*100).toFixed(2)+'%"></div></div><span class="progress-count">'+fmt(count)+' / '+fmt(total)+'</span></div>').join("");
+   $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(radar.count)+' cartes analysées<br>'+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
+   result=radar;overviewLoaded=true;
+  }else{
+   result=await api("/v2/radar-pro?strategy="+encodeURIComponent(strategy)+"&minProfit="+minProfit);
+   $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(result.count)+' cartes analysées<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
+  }
   radarCards=result.cards||[];
-  $("catalogue").textContent=fmt(health.cards);$("priced").textContent=fmt(analytics.totals?.futggCardsWithPrices);
   $("signals").textContent=fmt(result.opportunitiesToVerify);
-  const hist=diagnostics.summary||{},ready8=Number(hist.eightToEleven||0)+Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0),ready12=Number(hist.twelveToTwentyThree||0)+Number(hist.twentyFourPlus||0),ready24=Number(hist.twentyFourPlus||0);
-  const historyNote="Historique : "+fmt(hist.oneObservation)+" cartes à 1 relevé · "+fmt(hist.twoToSeven)+" entre 2 et 7. Seuils atteints : Avion/Spéciales "+fmt(ready8)+" · Millionnaire/Icônes "+fmt(ready12)+" · Easy Lazy "+fmt(ready24)+".";
-  const total=Number(hist.cardsWithPrices)||1,progress=[["Avion",ready8,8],["Spéciales",ready8,8],["Millionnaire",ready12,12],["Icônes",ready12,12],["Easy Lazy",ready24,24]];
-  $("historyProgress").innerHTML=progress.map(([label,count,threshold])=>'<div class="progress-row"><span>'+label+'</span><div class="progress-track"><div class="progress-fill" style="width:'+Math.min(100,count/total*100).toFixed(2)+'%"></div></div><span class="progress-count">'+fmt(count)+' / '+fmt(total)+'</span></div>').join("");
-  $("connection").innerHTML='<span class="good">Worker test connecté</span> · '+fmt(result.count)+' cartes analysées<br>'+esc(historyNote)+'<br>Source : FUT.GG PS5 Dynamic, prix de référence et non annonces en direct.';
  }catch(e){$("connection").innerHTML='<span class="bad">Erreur de connexion :</span> '+esc(e.message);$("radarcards").innerHTML='<div class="empty">Le radar n’a pas pu charger les données.</div>';}
  finally{$("reload").disabled=false;renderRadar();if(!$("club").classList.contains("hidden"))renderClub();}
 }
@@ -355,6 +363,6 @@ function calc(){
 ["calcSell","calcProfit","calcMargin"].forEach(id=>$(id).addEventListener("input",calc));
 ["query","budget","signal"].forEach(id=>$(id).addEventListener("input",renderRadar));
 document.querySelectorAll(".strategy-check").forEach(el=>el.addEventListener("change",loadRadar));$("minprofit").addEventListener("change",loadRadar);
-$("reload").addEventListener("click",loadRadar);
-$("buyDate").value=new Date().toISOString().slice(0,10);calc();renderTrades();renderClub();loadRadar();
+$("reload").addEventListener("click",()=>loadRadar(true));
+$("buyDate").value=new Date().toISOString().slice(0,10);calc();renderTrades();renderClub();loadRadar(true);
 </script></body></html>
