@@ -822,6 +822,12 @@ function v2BuildTradeTargets(profile, desiredProfit = 0) {
     estimatedProfitAtReference: priceReferenceDivergence ? null : estimatedProfitAtReference,
     priceReferenceGapPercent: Number.isFinite(priceReferenceGapPercent) ? Number(priceReferenceGapPercent.toFixed(1)) : null,
     priceReferenceDivergence,
+    ...(priceReferenceDivergence ? {
+      maxBuy: null,
+      profitAtMaxBuy: null,
+      desiredProfit: null,
+      marginPercent: null
+    } : {}),
     referenceTargetGap: hasCurrentPrice ? Math.floor(currentPrice) - trade.maxBuy : null,
     referenceTargetReached, buyableNow: false, verifiedInGame: false,
     priceSource: "FUT.GG PS5 Dynamic",
