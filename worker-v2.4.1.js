@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.5.0";
+const VERSION = "2.5.1";
 
 const PLATFORM = "PS5";
 
@@ -1750,8 +1750,23 @@ async function getRadarV2(url, env) {
     }
     if (!matchingStrategies.length) continue;
     const isProvisional = matchingStrategies.some(item => item.provisional === true);
+    const strategyQualified = matchingStrategies.some(item => item.provisional !== true);
+    // Le seuil d'historique dépend de la stratégie (8 pour Avion/Spéciales,
+    // 12 pour Millionnaire/Icônes, 24 pour Easy Lazy). Ne pas afficher
+    // "history_not_usable" comme blocage lorsqu'une stratégie a déjà validé
+    // son propre minimum d'observations nettoyées.
+    if (strategyQualified && trade.riskFlags?.includes("history_not_usable")) {
+      trade.riskFlags = trade.riskFlags.filter(flag => flag !== "history_not_usable");
+      trade.riskLevel = trade.riskFlags.length >= 2 ? "high" :
+        trade.riskFlags.length === 1 ? "medium" : "low";
+      trade.opportunityStatus = trade.riskFlags.length
+        ? "blocked_by_market_risk"
+        : trade.referenceTargetReached
+          ? "reference_target_reached_verify_in_game"
+          : "watchlist_wait_for_target";
+    }
     const hardRiskFlags = (trade.riskFlags || []).filter(flag =>
-      !["history_not_usable", "price_not_fresh"].includes(flag)
+      !["price_not_fresh"].includes(flag)
     );
     const blocked = !trade.valid || hardRiskFlags.length > 0;
     // Une carte provisoire reste strictement en surveillance, même si le calcul
