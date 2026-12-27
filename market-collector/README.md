@@ -19,7 +19,7 @@ Extension Chrome Manifest V3 en lecture seule. Elle capture les annonces Buy Now
 - Taxe EA intégrée : 5 %.
 - Bénéfice net calculé à partir du prix de référence PS5 moins le Buy Now observé.
 - Un candidat d'achat exige au minimum cinq recherches récentes au même plafond, au moins trois observations rentables et au moins 60 % d'observations au-dessus du bénéfice minimal.
-- Les captures de plus de cinq minutes ne peuvent pas produire de candidat d'achat.
+- Les captures de plus de cinq minutes ne peuvent pas produire de candidat d'achat.\n- Les captures strictement identiques au même plafond sont dédupliquées : reprendre cinq fois la même page ne suffit pas à valider cinq recherches.
 - Une correspondance de carte non unique dans le catalogue est considérée ambiguë et ne reçoit aucun prix de référence.
 - Les prix FUT.GG PS5 sont des références, pas des annonces live. Même un candidat doit être vérifié dans EA avant achat.
 
