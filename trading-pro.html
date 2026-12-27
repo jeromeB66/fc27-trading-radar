@@ -79,7 +79,7 @@ h2{font-size:17px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:12px
    <a class="secondary" style="display:inline-block;text-decoration:none;padding:10px 12px;border-radius:9px;color:var(--txt)" href="https://www.fut.gg/gg-club/Jerome66300/players/" target="_blank" rel="noopener">Voir mes joueurs ↗</a>
   </div>
  </div>
- <div class="stats"><div class="stat"><small>Joueurs suivis ici</small><strong id="clubCount">0</strong></div><div class="stat"><small>Échangeables</small><strong id="clubTradeable">0</strong></div><div class="stat"><small>Valeur d'achat connue</small><strong id="clubInvested">0</strong></div><div class="stat"><small>Plus-values estimées</small><strong id="clubProfit">—</strong></div></div>
+ <div class="stats"><div class="stat"><small>Joueurs suivis ici</small><strong id="clubCount">0</strong></div><div class="stat"><small>Échangeables</small><strong id="clubTradeableCount">0</strong></div><div class="stat"><small>Valeur d'achat connue</small><strong id="clubInvested">0</strong></div><div class="stat"><small>Plus-values estimées</small><strong id="clubProfit">—</strong></div></div>
  <div class="panel"><h2>Ajouter un joueur à mon suivi</h2>
   <div class="formgrid">
    <div class="field"><label>Nom du joueur / carte</label><input id="clubName" placeholder="Ex. Gerrard 91"></div>
@@ -242,7 +242,7 @@ function renderClub(){
  const invested=clubPlayers.reduce((s,p)=>s+(Number(p.buyPrice)||0),0);
  const profit=tradeable.filter(p=>Number(p.marketPrice)>0&&Number(p.buyPrice)>0).reduce((s,p)=>s+Math.floor(Number(p.marketPrice)*.95)-Number(p.buyPrice),0);
  $("clubCount").textContent=fmt(clubPlayers.length);
- $("clubTradeable").textContent=fmt(tradeable.length);
+ $("clubTradeableCount").textContent=fmt(tradeable.length);
  $("clubInvested").textContent=fmt(invested);
  $("clubProfit").textContent=tradeable.some(p=>Number(p.marketPrice)>0&&Number(p.buyPrice)>0)?((profit>=0?"+":"")+fmt(profit)):"—";
  const ranked=[...clubPlayers].map(p=>{
