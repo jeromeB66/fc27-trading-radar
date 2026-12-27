@@ -90,6 +90,7 @@
         capturedAt: new Date().toISOString(),
         pageUrl: location.href,
         pageTitle: document.title,
+        maxBuy: readMaxBuy(),
         rows,
         warning: "Capture des annonces visibles uniquement ; ce relevé n'est pas une garantie de disponibilité au moment de l'achat."
       });
