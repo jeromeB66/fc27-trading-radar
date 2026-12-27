@@ -1,6 +1,6 @@
 /**
 
- * FC27 MARKET RADAR V2.4.1
+ * FC27 MARKET RADAR V2.6.0
 
  * Version de test avec détection des anomalies de prix.
 
@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.5.1";
+const VERSION = "2.6.0";
 
 const PLATFORM = "PS5";
 
@@ -186,9 +186,29 @@ function v2WindowVariation(
 }
 
 function v2PrepareHistory(history) {
-  const rawRows = v2ValidHistory(history);
-  const anomalyIndexes = new Set();
+  const allRows = v2ValidHistory(history);
+  // Les collectes planifiées reviennent toutes les 5 heures par carte.
+  // Plusieurs collectes manuelles rapprochées ne doivent pas gonfler artificiellement
+  // le nombre d'observations nécessaires à la qualification d'une stratégie.
+  const MIN_SAMPLE_GAP_MS = 3 * 60 * 60 * 1000;
+  const rawRows = [];
+  let windowStart = null;
+  let latestInWindow = null;
+  for (const row of allRows) {
+    if (windowStart === null) {
+      windowStart = row.time;
+      latestInWindow = row;
+    } else if (row.time - windowStart < MIN_SAMPLE_GAP_MS) {
+      latestInWindow = row;
+    } else {
+      rawRows.push(latestInWindow);
+      windowStart = row.time;
+      latestInWindow = row;
+    }
+  }
+  if (latestInWindow) rawRows.push(latestInWindow);
 
+  const anomalyIndexes = new Set();
   for (let i = 2; i < rawRows.length - 2; i++) {
     const neighbors = [
       rawRows[i - 2].price, rawRows[i - 1].price,
@@ -200,12 +220,10 @@ function v2PrepareHistory(history) {
   let cleanRows = rawRows.filter((item, index) => !anomalyIndexes.has(index));
   const latest = rawRows[rawRows.length - 1] || null;
   let latestIsAnomaly = false;
-
   if (latest && cleanRows.length >= 4) {
     const previousRows = cleanRows.filter(item => item.time < latest.time).slice(-4);
     latestIsAnomaly = v2IsLocalPriceAnomaly(latest.price, previousRows.map(item => item.price));
   }
-
   if (latestIsAnomaly) cleanRows = cleanRows.filter(item => item.time < latest.time);
 
   return {
@@ -213,7 +231,8 @@ function v2PrepareHistory(history) {
     latest,
     latestIsAnomaly,
     anomalyCount: anomalyIndexes.size + (latestIsAnomaly ? 1 : 0),
-    rawObservations: rawRows.length
+    rawObservations: allRows.length,
+    distinctObservations: rawRows.length
   };
 }
 
@@ -228,6 +247,8 @@ function v2BuildMarketProfile(history, now = Date.now()) {
     return {
 
       observations: 0,
+
+      distinctObservations: 0,
 
       usedObservations: 0,
 
@@ -351,6 +372,8 @@ function v2BuildMarketProfile(history, now = Date.now()) {
   return {
 
     observations: prepared.rawObservations,
+
+    distinctObservations: prepared.distinctObservations,
 
     usedObservations: rows.length,
 
@@ -1451,9 +1474,8 @@ async function getCards(url, env) {
       INNER JOIN (
 
         SELECT card_id, MAX(id) AS latest_id
-
         FROM price_snapshots
-
+        WHERE source = 'FUT.GG PS5 Dynamic'
         GROUP BY card_id
 
       ) latest ON latest.latest_id = p.id
@@ -1566,6 +1588,7 @@ async function getCard(url, env) {
         FROM price_snapshots p
 
         WHERE p.card_id = c.card_id
+          AND p.source = 'FUT.GG PS5 Dynamic'
 
         ORDER BY p.id DESC
 
@@ -1759,6 +1782,13 @@ async function getRadarV2(url, env) {
       trade.riskFlags = trade.riskFlags.filter(flag => flag !== "history_not_usable");
       trade.riskLevel = trade.riskFlags.length >= 2 ? "high" :
         trade.riskFlags.length === 1 ? "medium" : "low";
+      // Le seuil propre à la stratégie est atteint : recalculer le déclenchement
+      // sans l'ancien blocage générique de 24 relevés. Les autres risques restent actifs.
+      trade.referenceTargetReached =
+        Number.isFinite(Number(trade.currentPrice)) &&
+        Number.isFinite(Number(trade.maxBuy)) &&
+        Number(trade.currentPrice) <= Number(trade.maxBuy) &&
+        trade.riskFlags.length === 0;
       trade.opportunityStatus = trade.riskFlags.length
         ? "blocked_by_market_risk"
         : trade.referenceTargetReached
@@ -1826,7 +1856,8 @@ async function getRadarDiagnostics(env) {
   // à partir du résultat groupé, sans relire price_snapshots une seconde fois.
   const result = await env.DB.prepare(
     "SELECT card_id, COUNT(*) AS observations, MAX(captured_at) AS last_update " +
-    "FROM price_snapshots WHERE source = ? GROUP BY card_id"
+    "FROM price_snapshots WHERE source = ? " +
+    "AND datetime(captured_at) >= datetime('now', '-8 days') GROUP BY card_id"
   ).bind("FUT.GG PS5 Dynamic").all();
 
   const rows = result.results || [];
@@ -1863,7 +1894,7 @@ async function getRadarDiagnostics(env) {
     summary,
     distribution,
     strategyMinimums: { avion: 8, millionaire: 12, icons: 12, easy_lazy: 24, specials: 8 },
-    note: "Diagnostic en lecture seule : une seule agrégation D1."
+    note: "Relevés bruts des 8 derniers jours, avant dédoublonnage des fenêtres de 3 h et nettoyage des anomalies. Les seuils réellement qualifiés sont calculés par le radar."
   };
 }
 
