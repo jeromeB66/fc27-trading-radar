@@ -166,7 +166,7 @@ async function loadRadar(refreshOverview=false){
  $("reload").disabled=true;$("connection").textContent="Actualisation des données…";
  try{
   const selected=[...document.querySelectorAll(".strategy-check:checked")].map(x=>x.value);
-  if(!selected.length){radarCards=[];$("signals").textContent="0";$("connection").textContent="Coche au moins une tactique pour lancer le radar.";renderRadar();return;}
+  if(!selected.length&&!$("globalView").checked){radarCards=[];$("signals").textContent="0";$("connection").textContent="Coche au moins une tactique pour lancer le radar.";renderRadar();return;}
   const minProfit=Math.max(0,Number($("minprofit").value)||0);
   const strategy=selected.length===6?"all":selected.join(",");
   let result;
