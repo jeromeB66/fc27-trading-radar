@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.6.5";
+const VERSION = "3.0.0";
 
 const PLATFORM = "PS5";
 
@@ -1730,6 +1730,110 @@ async function getRadar(url, env) {
 
 // ======================================================
 
+
+/* FC27 TRADING RADAR V3 — explainable decision engine.
+   Uses PS5 reference history only; never infers live EA listings. */
+function v3Decision(card, strategyFilter) {
+  const profile = card.profile || {};
+  const trade = card.trade || {};
+  const strategy = card.bestStrategy || {};
+  const strategyKey = strategy.key || strategyFilter || "avion";
+  const config = V2_STRATEGIES[strategyKey] || V2_STRATEGIES.avion;
+  const used = Number(profile.usedObservations) || 0;
+  const minHistory = Number(config.minHistory) || 8;
+  const historyRatio = Math.min(1, used / minHistory);
+  const age = Number(profile.ageMinutes);
+  const volatility = Number(profile.volatility);
+  const riskFlags = Array.isArray(trade.riskFlags) ? [...trade.riskFlags] : [];
+  const gap = Number(trade.priceReferenceGapPercent);
+  let confidence = 20 + Math.round(historyRatio * 25);
+  if (profile.freshness === "fresh") confidence += 20;
+  else if (profile.freshness === "aging") confidence += 10;
+  if (Number.isFinite(volatility)) {
+    const cap = Number(config.maxVolatility) || 15;
+    confidence += Math.round(15 * Math.max(0, 1 - volatility / cap));
+  }
+  if (Number.isFinite(gap)) confidence += gap < 15 ? 10 : gap < 35 ? 5 : 0;
+  if (!profile.latestIsAnomaly) confidence += 5;
+  if (Number.isFinite(Number(profile.variation6h)) && Number(profile.variation6h) > -12) confidence += 5;
+  confidence = Math.max(0, Math.min(100, confidence));
+  const missing = !trade.valid || !Number.isFinite(Number(profile.currentPrice)) ||
+    !Number.isFinite(Number(trade.sellTarget)) || !Number.isFinite(Number(trade.maxBuy));
+  const hardRisks = riskFlags.filter(flag => flag !== "price_not_fresh");
+  const historyQualified = used >= minHistory && !strategy.provisional;
+  const referenceSafe = !trade.priceReferenceDivergence &&
+    (!Number.isFinite(gap) || gap < 35);
+  const targetReached = trade.referenceTargetReached === true;
+  let signal = "watch";
+  let reason = "Attendre un meilleur prix d'achat ou davantage d'historique.";
+  if (missing) {
+    signal = "no_data";
+    reason = "Prix ou historique de référence manquant : aucune recommandation possible.";
+  } else if (hardRisks.length || profile.latestIsAnomaly || !referenceSafe) {
+    signal = "avoid";
+    reason = "Risque détecté : " + (hardRisks.join(", ") || "référence de prix incohérente") + ".";
+  } else if (!historyQualified || profile.freshness !== "fresh") {
+    signal = "watch";
+    reason = "Historique ou fraîcheur insuffisant : surveillance uniquement.";
+  } else if (targetReached && confidence >= 75) {
+    signal = "check";
+    reason = "Seuil d'achat théorique atteint. Vérifier les annonces PS5 en jeu avant tout achat.";
+  } else if (targetReached) {
+    signal = "watch";
+    reason = "Seuil atteint mais confiance trop faible : vérifier et attendre davantage de données.";
+  }
+  return {
+    signal,
+    label: signal === "check" ? "VERT · À VÉRIFIER EN JEU" :
+      signal === "avoid" ? "ROUGE · À ÉVITER" :
+      signal === "no_data" ? "GRIS · SANS DONNÉES" : "ORANGE · À SURVEILLER",
+    confidence,
+    confidenceLevel: confidence >= 80 ? "high" : confidence >= 60 ? "medium" : "low",
+    reason,
+    historyQualified,
+    referenceSafe,
+    targetReached,
+    liveListingsVerified: false,
+    executionStatus: "manual_in_game_check_required",
+    dataQuality: {
+      source: "FUT.GG PS5 Dynamic",
+      ageMinutes: Number.isFinite(age) ? age : null,
+      observations: used,
+      requiredObservations: minHistory,
+      freshness: profile.freshness || "unknown",
+      volatility: Number.isFinite(volatility) ? volatility : null,
+      referenceGapPercent: Number.isFinite(gap) ? gap : null
+    }
+  };
+}
+async function getRadarV3(url, env) {
+  const base = await getRadarV2(url, env);
+  if (!base.ok) return base;
+  const requestedStrategy = url.searchParams.get("strategy") || "all";
+  const cards = (base.cards || []).map(card => {
+    const decision = v3Decision(card, requestedStrategy);
+    const bucket = decision.signal === "check" ? "opportunity_to_verify" :
+      decision.signal === "avoid" ? "avoid" :
+      decision.signal === "no_data" ? "no_data" : "watchlist";
+    return { ...card, decision, bucket, marketStatus: decision.executionStatus };
+  });
+  const counts = { check: 0, watch: 0, avoid: 0, no_data: 0 };
+  for (const card of cards) {
+    const key = card.decision.signal;
+    if (Object.prototype.hasOwnProperty.call(counts, key)) counts[key]++;
+  }
+  return {
+    ...base,
+    version: VERSION,
+    engine: "FC27 Trading Radar V3",
+    methodology: "Historical PS5 reference prices + robust history + net resale calculation + explainable risk gates",
+    liveMarketData: false,
+    executionWarning: "Aucune annonce EA en direct n'est vérifiée par cette réponse. Le signal vert demande un contrôle manuel dans le marché PS5.",
+    decisionCounts: counts,
+    cards
+  };
+}
+
 async function getRadarV2(url, env) {
   const strategyFilter = url.searchParams.get("strategy") || "all";
   const allowedStrategies = ["easy_lazy", "millionaire", "avion", "icons", "specials", "gold"];
@@ -2236,6 +2340,11 @@ export default {
 
 
 // FC27 MARKET RADAR V2 - NOUVELLE ROUTE
+
+if (url.pathname === "/v3/radar") {
+  const result = await getRadarV3(url, env);
+  return json(result, result.ok ? 200 : 400);
+}
 
 if (url.pathname === "/v2/radar-pro") {
 
