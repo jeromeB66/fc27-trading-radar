@@ -34,6 +34,21 @@
     return Number(match[1]) * factor;
   }
 
+  function readMaxBuy() {
+    const container = document.querySelector(".search-prices");
+    if (!container) return null;
+    const label = [...container.querySelectorAll("*")].find(el => {
+      if (el.children.length) return false;
+      const text = clean(el.textContent).toLowerCase().replace(/:$/, "");
+      return text.includes("buy now price") || text.includes("prix achat immédiat") || text.includes("prix achat immediat");
+    });
+    if (!label) return null;
+    const inputs = [...container.querySelectorAll("input")].filter(input =>
+      (label.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    );
+    return inputs.length >= 2 ? numberFromText(inputs[1].value) : null;
+  }
+
   function readRows() {
     const rows = [];
     const now = Date.now();
