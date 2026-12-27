@@ -33,11 +33,12 @@ $("capture").addEventListener("click", async () => {
       schema: "fc27-market-capture-v1",
       capturedAt: result.capturedAt,
       pageUrl: result.pageUrl,
+      maxBuy: result.maxBuy ?? null,
       rows: result.rows
     });
     await chrome.storage.local.set({ [STORAGE_KEY]: captures.slice(-500) });
     await refreshCount();
-    $("status").textContent = result.rows.length + " annonces enregistrées. Capture horodatée.";
+    $("status").textContent = result.rows.length + " annonces enregistrées · plafond Max Buy : " + (result.maxBuy ? result.maxBuy.toLocaleString("fr-FR") : "non détecté") + ". Capture horodatée.";
   } catch (error) {
     $("status").textContent = String(error?.message || error);
   } finally {
