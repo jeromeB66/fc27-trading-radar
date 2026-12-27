@@ -7,7 +7,13 @@ const median=values=>{const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if
 const time=v=>{const n=typeof v==="number"?v:Date.parse(v);return Number.isFinite(n)?n:null;};
 function analyze(captures,pricesByCard={},options={}){
 const now=time(options.now)??Date.now(),mp=options.minProfit==null?null:Math.max(0,Number(options.minProfit)),margin=Number.isFinite(Number(options.minMargin))?Math.max(0,Number(options.minMargin)):DEFAULT_MIN_MARGIN;
-const valid=(Array.isArray(captures)?captures:[]).filter(c=>c&&Array.isArray(c.rows)&&time(c.capturedAt)!==null).map(c=>({...c,_time:time(c.capturedAt),_level:Number(c.maxBuy)})).filter(c=>Number.isFinite(c._level)&&c._level>0).sort((a,b)=>a._time-b._time);
+const seenScans=new Set();
+const valid=(Array.isArray(captures)?captures:[]).filter(c=>c&&Array.isArray(c.rows)&&time(c.capturedAt)!==null).map(c=>({...c,_time:time(c.capturedAt),_level:Number(c.maxBuy)})).filter(c=>Number.isFinite(c._level)&&c._level>0).sort((a,b)=>a._time-b._time).filter(c=>{
+const signature=c.rows.map(r=>cardKey(r)+"|"+Number(r.buyNow||0)).sort().join(";");
+const fingerprint=c._level+"::"+signature;
+if(seenScans.has(fingerprint))return false;
+seenScans.add(fingerprint);return true;
+});
 const cards=new Map();
 for(const c of valid)for(const r of c.rows){const name=String(r.name||"").trim(),rating=Number(r.rating),bin=Number(r.buyNow);if(!name||!Number.isFinite(rating)||!Number.isFinite(bin)||bin<=0)continue;const key=cardKey(r);if(!cards.has(key))cards.set(key,{key,name,rating,observations:[]});cards.get(key).observations.push({time:c._time,level:c._level,bin,leftSec:Number.isFinite(Number(r.leftSec))?Number(r.leftSec):null});}
 const results=[];
