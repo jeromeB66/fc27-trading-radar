@@ -1413,6 +1413,66 @@ async function collectMarket(env, startPage = 1, maxPages = 20) {
     statusCounts: feed.statusCounts, capturedAt
   };
 }
+
+/* Captures EA depuis le favori Safari iPhone. Les données sont stockées dans
+   market_raw_snapshots pour réutiliser la table existante, sans migration D1. */
+async function mobileCaptures(request, env, method) {
+  const SOURCE = "iPhone EA Web App";
+  if (method === "POST") {
+    let body;
+    try { body = await request.json(); }
+    catch { return { ok: false, error: "JSON invalide." }; }
+    const incoming = Array.isArray(body?.captures) ? body.captures : body?.capture ? [body.capture] : [];
+    if (!incoming.length || incoming.length > 100) {
+      return { ok: false, error: "Envoyer entre 1 et 100 captures." };
+    }
+    const saved = [];
+    for (const capture of incoming) {
+      const capturedAt = String(capture?.capturedAt || "");
+      const rows = Array.isArray(capture?.rows) ? capture.rows.slice(0, 50) : [];
+      let host = "";
+      try { host = new URL(String(capture?.pageUrl || "")).hostname; } catch {}
+      if (!Number.isFinite(Date.parse(capturedAt)) || !rows.length ||
+          !(host === "ea.com" || host.endsWith(".ea.com"))) continue;
+      const clean = {
+        schema: "fc27-market-capture-v1",
+        capturedAt,
+        pageUrl: String(capture.pageUrl).slice(0, 500),
+        maxBuy: num(capture.maxBuy),
+        rows: rows.map(row => ({
+          name: String(row?.name || "").slice(0, 100),
+          rating: num(row?.rating),
+          buyNow: num(row?.buyNow),
+          leftSec: num(row?.leftSec)
+        })).filter(row => row.name && row.rating !== null && row.buyNow !== null),
+        source: "iphone-safari-bookmarklet"
+      };
+      if (!clean.rows.length) continue;
+      await env.DB.prepare(`
+        INSERT INTO market_raw_snapshots
+          (source, platform, captured_at, http_status, card_count, payload, error)
+        VALUES (?, ?, ?, ?, ?, ?, NULL)
+      `).bind(SOURCE, PLATFORM, capturedAt, 200, clean.rows.length, JSON.stringify(clean)).run();
+      saved.push({ capturedAt, listings: clean.rows.length });
+    }
+    return { ok: true, saved: saved.length, captures: saved };
+  }
+
+  const result = await env.DB.prepare(`
+    SELECT captured_at, payload
+    FROM market_raw_snapshots
+    WHERE source = ?
+    ORDER BY id DESC
+    LIMIT 100
+  `).bind(SOURCE).all();
+  const captures = (result.results || []).map(row => {
+    try { return JSON.parse(row.payload); } catch { return null; }
+  }).filter(Boolean).reverse();
+  return { ok: true, count: captures.length,
+    listingCount: captures.reduce((sum, item) => sum + (item.rows || []).length, 0),
+    captures };
+}
+
 async function getCards(url, env) {
 
   const limit = clamp(Math.floor(num(url.searchParams.get("limit"), 100)), 1, 200);
@@ -2334,7 +2394,7 @@ export default {
             "/v2/collect",
 
             "/v2/cards",
-            "/v2/cards/batch (POST)",
+            "/v2/cards/batch (POST)",\n            "/v2/mobile-captures (GET/POST)",
 
             "/v2/card?id=231747",
 
@@ -2395,7 +2455,7 @@ export default {
 
       }
 
-      if (url.pathname === "/v2/cards/batch" && request.method === "POST") {
+      if (url.pathname === "/v2/mobile-captures" && (request.method === "GET" || request.method === "POST")) {\n        return json(await mobileCaptures(request, env, request.method));\n      }\n\n      if (url.pathname === "/v2/cards/batch" && request.method === "POST") {
         return json(await getCardsBatch(request, env));
       }
 
