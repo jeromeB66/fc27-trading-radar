@@ -1,0 +1,15 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {analyze,TAX_RATE}=require("./analyzer.js");
+const base=Date.parse("2026-12-27T12:00:00.000Z"),captures=[];
+for(let i=0;i<5;i++)captures.push({capturedAt:new Date(base+i*12000).toISOString(),maxBuy:1000,rows:[{name:"Test Player",rating:80,buyNow:700+i*5,leftSec:1800-i*12},{name:"Test Player",rating:80,buyNow:750+i*5,leftSec:1700-i*12}]});
+const prices={"test player|80":1200},opts={now:base+60000};
+let r=analyze(captures,prices,opts)[0];
+assert.equal(r.referencePrice,1200);assert.equal(r.current.scans,5);assert.equal(r.current.observations,10);
+assert.equal(r.current.medianProfit,Math.floor(1200*(1-TAX_RATE))-735);assert.equal(r.decision,"buy_candidate");assert.equal(r.maxBuy,1100);
+assert.equal(analyze(captures,{},opts)[0].decision,"no_reference");
+assert.equal(analyze(captures,prices,{now:base+20*60000})[0].decision,"stale");
+assert.equal(analyze(captures.slice(0,2),prices,opts)[0].decision,"collect_more");
+const contested=captures.map(c=>({...c,rows:Array.from({length:5},(_,i)=>({name:"Test Player",rating:80,buyNow:700+i,leftSec:1500-i}))}));
+assert.equal(analyze(contested,prices,opts)[0].decision,"contested");
+console.log("PASS: tax, net margin, strict 5-scan gate, missing reference, stale data and contested supply.");
