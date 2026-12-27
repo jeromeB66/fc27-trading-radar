@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.6.2";
+const VERSION = "2.6.3";
 
 const PLATFORM = "PS5";
 
@@ -516,6 +516,20 @@ const V2_STRATEGIES = {
 
     minDiscount: 0
 
+  },
+
+  gold: {
+
+    label: "Gold",
+
+    description: "Analyse dédiée aux cartes Gold",
+
+    minHistory: 12,
+
+    maxVolatility: 8,
+
+    minDiscount: 1
+
   }
 
 };
@@ -564,7 +578,9 @@ function v2GetCardCategory(card) {
 
   ) return "specials";
 
-  return "standard";
+  if (text.includes("gold")) return "gold";
+
+  return "other";
 
 }
 
@@ -626,6 +642,7 @@ function v2EvaluateStrategy(card, profile) {
     // Easy Lazy est une tactique réservée aux cartes promotionnelles spéciales.
     // Les cartes rares standard ne doivent jamais y apparaître.
     if (key === "easy_lazy" && category !== "specials") continue;
+    if (key === "gold" && category !== "gold") continue;
 
     if (
 
@@ -767,6 +784,10 @@ function v2BuildTradeTargets(profile, desiredProfit = 0) {
   const currentPrice = Number(profile?.currentPrice), hasCurrentPrice = Number.isFinite(currentPrice) && currentPrice > 0;
   if (!Number.isFinite(recentMedian) || recentMedian <= 0) return { valid: false, reason: "missing_reference_price" };
   const referencePrice = Number.isFinite(weeklyMedian) && weeklyMedian > 0 ? Math.min(recentMedian, weeklyMedian) : recentMedian;
+  const priceReferenceGapPercent = hasCurrentPrice
+    ? Math.abs((currentPrice - referencePrice) / referencePrice) * 100
+    : null;
+  const priceReferenceDivergence = Number.isFinite(priceReferenceGapPercent) && priceReferenceGapPercent >= 35;
   const drop6h = Number(profile?.variation6h), drop24h = Number(profile?.variation24h), drop72h = Number(profile?.variation72h);
   const penalty6h = Number.isFinite(drop6h) ? clamp(-drop6h * 0.20, 0, 8) : 0;
   const penalty24h = Number.isFinite(drop24h) ? clamp(-drop24h * 0.35, 0, 12) : 0;
@@ -790,14 +811,17 @@ function v2BuildTradeTargets(profile, desiredProfit = 0) {
   if (Number.isFinite(drop24h) && drop24h <= -15) riskFlags.push("sharp_24h_drop");
   if (Number.isFinite(drop72h) && drop72h <= -22) riskFlags.push("sharp_72h_drop");
   if (Number.isFinite(volatility) && volatility >= 10) riskFlags.push("high_volatility");
+  if (priceReferenceDivergence) riskFlags.push("price_reference_divergence");
   const riskBlocked = riskFlags.length > 0;
   const referenceTargetReached = hasCurrentPrice && Math.floor(currentPrice) <= trade.maxBuy && !riskBlocked;
   return {
     ...trade, referencePrice: Math.floor(referencePrice),
     trendPenaltyPercent: Number(trendPenalty.toFixed(2)),
     currentPrice: hasCurrentPrice ? Math.floor(currentPrice) : null,
-    estimatedProfitAtCurrentPrice: estimatedProfitAtReference,
-    estimatedProfitAtReference,
+    estimatedProfitAtCurrentPrice: priceReferenceDivergence ? null : estimatedProfitAtReference,
+    estimatedProfitAtReference: priceReferenceDivergence ? null : estimatedProfitAtReference,
+    priceReferenceGapPercent: Number.isFinite(priceReferenceGapPercent) ? Number(priceReferenceGapPercent.toFixed(1)) : null,
+    priceReferenceDivergence,
     referenceTargetGap: hasCurrentPrice ? Math.floor(currentPrice) - trade.maxBuy : null,
     referenceTargetReached, buyableNow: false, verifiedInGame: false,
     priceSource: "FUT.GG PS5 Dynamic",
@@ -1702,7 +1726,7 @@ async function getRadar(url, env) {
 
 async function getRadarV2(url, env) {
   const strategyFilter = url.searchParams.get("strategy") || "all";
-  const allowedStrategies = ["easy_lazy", "millionaire", "avion", "icons", "specials"];
+  const allowedStrategies = ["easy_lazy", "millionaire", "avion", "icons", "specials", "gold"];
   const strategyFilters = strategyFilter === "all" ? ["all"] : [...new Set(strategyFilter.split(",").filter(Boolean))];
   if (!strategyFilters.length || strategyFilters.some(key => key !== "all" && !allowedStrategies.includes(key)) ||
       (strategyFilters.includes("all") && strategyFilters.length > 1)) {
@@ -1771,6 +1795,9 @@ async function getRadarV2(url, env) {
         .filter(key => key !== "specials" || v2GetCardCategory({
           rarityName: card.rarity_name, group: card.source_group
         }) === "specials")
+        .filter(key => key !== "gold" || v2GetCardCategory({
+          rarityName: card.rarity_name, group: card.source_group
+        }) === "gold")
         .map(key => ({
           key,
           label: V2_STRATEGIES[key].label + " · en formation",
@@ -1779,6 +1806,8 @@ async function getRadarV2(url, env) {
         }));
     }
     if (!matchingStrategies.length) continue;
+    const category = v2GetCardCategory({ rarityName: card.rarity_name, group: card.source_group });
+    if (!["specials", "icons", "gold"].includes(category)) continue;
     const isProvisional = matchingStrategies.some(item => item.provisional === true);
     const strategyQualified = matchingStrategies.some(item => item.provisional !== true);
     // Le seuil d'historique dépend de la stratégie (8 pour Avion/Spéciales,
@@ -1823,6 +1852,7 @@ async function getRadarV2(url, env) {
           ? "reference_fresh_verify_in_game" : "reference_history_building",
       priceSource: "FUT.GG PS5 Dynamic",
       priceIsLiveListing: false,
+      category,
       tradeable: "not_verified"
     });
   }
