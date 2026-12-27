@@ -8,7 +8,7 @@
 
  */
 
-const VERSION = "2.6.1";
+const VERSION = "2.6.2";
 
 const PLATFORM = "PS5";
 
@@ -1762,6 +1762,9 @@ async function getRadarV2(url, env) {
         : strategyFilters;
       matchingStrategies = provisionalKeys
         .filter(key => V2_STRATEGIES[key])
+        .filter(key => key !== "easy_lazy" || v2GetCardCategory({
+          rarityName: card.rarity_name, group: card.source_group
+        }) === "specials")
         .filter(key => key !== "icons" || v2GetCardCategory({
           rarityName: card.rarity_name, group: card.source_group
         }) === "icons")
