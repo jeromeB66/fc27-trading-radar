@@ -89,16 +89,33 @@ async function references(){
    const candidate=normalize(x.name);
    return candidate.split(" ").includes(wanted)||wanted.split(" ").includes(candidate);
   });
-  if(plausible.length>1){
+  // Le catalogue peut exposer deux alias EA d'une même carte, séparés de 2^24.
+  // On ne les fusionne que si nom complet, note et rareté sont identiques.
+  const groups=[];
+  for(const candidate of plausible){
+   const rarity=normalize(candidate.rarity_name||candidate.card_type||"");
+   const id=Number(candidate.card_id);
+   let group=groups.find(g=>normalize(g.name)===normalize(candidate.name)&&
+    normalize(g.rarity)===rarity&&Math.abs(Number(g.items[0].card_id)-id)===16777216);
+   if(group)group.items.push(candidate);
+   else groups.push({name:candidate.name,rarity:candidate.rarity_name||candidate.card_type||"Type inconnu",items:[candidate]});
+  }
+  const resolved=groups.map(g=>{
+   const priced=g.items.filter(x=>Number(x.current_price)>0);
+   const selected=priced.length===1?priced[0]:g.items[0];
+   return {...selected,_aliasCount:g.items.length,_priceConflict:priced.length>1};
+  });
+  if(resolved.length>1){
    ambiguous.push(v.name+' '+v.rating);
-   ambiguousDetails.push({requested:v.name+' '+v.rating,candidates:plausible.map(x=>({
+   ambiguousDetails.push({requested:v.name+' '+v.rating,candidates:resolved.map(x=>({
     name:x.name,rating:x.rating,rarity:x.rarity_name||x.card_type||"Type inconnu",
-    category:category(x),cardId:x.card_id,price:Number(x.current_price)||null
+    category:category(x),cardId:x.card_id,price:Number(x.current_price)||null,
+    aliasCount:x._aliasCount,priceConflict:x._priceConflict
    }))});
    continue;
   }
-  if(plausible.length===1){
-   const match=plausible[0],cat=category(match),price=Number(match.current_price);
+  if(resolved.length===1){
+   const match=resolved[0],cat=category(match),price=Number(match.current_price);
    if(cat!=='Autre'&&price>0){prices[k]=price;categories[k]=cat;}
    else missing.push(v.name+' '+v.rating);
   }else missing.push(v.name+' '+v.rating);
@@ -112,7 +129,7 @@ function render(results,meta){
  let detail="<p>"+meta.missing.length+" références absentes · "+meta.ambiguous.length+" correspondances ambiguës. Les références FUT.GG sont indicatives, pas des annonces live.</p>";
  if(meta.missing.length)detail+="<details><summary>Afficher les références absentes ("+meta.missing.length+")</summary><ul>"+meta.missing.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>";
  if(meta.ambiguous.length)detail+="<details><summary>Afficher les correspondances ambiguës ("+meta.ambiguous.length+")</summary><ul>"+meta.ambiguous.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>";
- if(meta.ambiguousDetails?.length)detail+="<details><summary>Voir les versions candidates du catalogue</summary>"+meta.ambiguousDetails.map(item=>"<p><b>"+esc(item.requested)+"</b><br>"+item.candidates.map(c=>esc(c.name)+" · "+esc(c.rarity)+" · "+esc(c.category)+" · ID "+esc(c.cardId)+" · prix "+(c.price?c.price.toLocaleString("fr-FR"):"indisponible")).join("<br>")+"</p>").join("")+"</details>";
+ if(meta.ambiguousDetails?.length)detail+="<details><summary>Voir les versions candidates du catalogue</summary>"+meta.ambiguousDetails.map(item=>"<p><b>"+esc(item.requested)+"</b><br>"+item.candidates.map(c=>esc(c.name)+" · "+esc(c.rarity)+" · "+esc(c.category)+" · ID "+esc(c.cardId)+" · prix "+(c.price?c.price.toLocaleString("fr-FR"):"indisponible")+(c.aliasCount>1?" · "+c.aliasCount+" alias fusionnés":"")+(c.priceConflict?" · prix à contrôler":"")).join("<br>")+"</p>").join("")+"</details>";
  $("summary").innerHTML="<h2>Résultat du radar</h2><p><b>"+visible.length+"</b> cartes prioritaires (spéciales, Icônes, Or) · <b>"+buys+"</b> candidates à vérifier.</p>"+detail;
  if(!visible.length){root.innerHTML="<div class='card'>Aucune carte prioritaire n'a reçu de référence exploitable. Vérifie la connexion au catalogue PS5 et le nom des cartes.</div>";return;}
  for(const x of visible){const cat=meta.categories[x.key],cls=x.decision==="buy_candidate"?"good":x.decision==="no_reference"?"bad":"warn";const ref=x.referencePrice?.toLocaleString("fr-FR")??"—",max=x.maxBuy?.toLocaleString("fr-FR")??"—",net=x.netAtCheapest?.toLocaleString("fr-FR")??"—";const el=document.createElement("div");el.className="result";el.innerHTML="<strong>"+esc(x.name)+" · "+x.rating+"</strong><span class='pill'>"+cat+"</span><span class='pill "+cls+"'>"+label(x.decision)+"</span><p>Réf. PS5 : <b>"+ref+"</b> · Achat max calculé : <b>"+max+"</b> crédits</p><p>Meilleur Buy Now relevé : "+x.current.cheapest.toLocaleString("fr-FR")+" · Net théorique : "+net+" crédits</p><small>"+esc(x.reason)+" Recherches distinctes : "+x.current.scans+" · plafond : "+x.current.level.toLocaleString("fr-FR")+".</small>";root.append(el);}
