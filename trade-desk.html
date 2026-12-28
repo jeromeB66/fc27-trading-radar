@@ -37,28 +37,71 @@ async function load(){
   let response=await fetch(API+'/v2/cards/batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cards})});
   let cat=await response.json();if(!response.ok||cat.ok===false)throw Error(cat.error||'Catalogue indisponible');
   let refs=Array.isArray(cat.cards)?cat.cards:[];opportunities=[];
+  let diagnostics={exact:0,ambiguous:0,missing:0,noPrice:0,notPriority:0,requested:cards.length,returned:refs.length};
   for(let card of cards){
    let matches=refs.filter(x=>Number(x.rating)===card.rating&&norm(x.name)===norm(card.name));
-   if(matches.length!==1)continue;
-   let refCard=matches[0],type=category(refCard),ref=Number(refCard.current_price);
-   if(type==='Autre'||!Number.isFinite(ref)||ref<=0)continue;
    let seen=all.filter(x=>Number(x.rating)===card.rating&&norm(x.name)===norm(card.name));
    let prices=seen.map(x=>Number(x.buyNow)).filter(x=>Number.isFinite(x)&&x>0);
-   if(!prices.length)continue;
-   let lowest=Math.min(...prices),maxBuy=Math.max(0,Math.floor(ref*.95-Number(settings.minprofit))),net=Math.floor(ref*.95-lowest);
+   let lowest=prices.length?Math.min(...prices):0;
+   if(matches.length>1){
+    let types=[...new Set(matches.map(category))].filter(t=>t!=='Autre');
+    if(!types.length){diagnostics.notPriority++;continue}
+    diagnostics.ambiguous++;
+    opportunities.push({name:card.name,rating:card.rating,type:types.join(' / '),lowest,count:seen.length,decision:'AMBIGUOUS',detail:matches.length+' cartes du catalogue correspondent exactement; version à confirmer.'});
+    continue;
+   }
+   if(matches.length===0){
+    let n=norm(card.name);
+    let candidates=refs.filter(x=>Number(x.rating)===card.rating&&
+      (norm(x.name).includes(n)||n.includes(norm(x.name))));
+    let priority=candidates.filter(x=>category(x)!=='Autre');
+    if(priority.length){
+     diagnostics.ambiguous++;
+     opportunities.push({name:card.name,rating:card.rating,type:[...new Set(priority.map(category))].join(' / '),lowest,count:seen.length,decision:'AMBIGUOUS',detail:'Correspondance proche dans le catalogue : '+[...new Set(priority.map(x=>x.name))].slice(0,3).join(', ')+'. Vérification manuelle nécessaire.'});
+    }else{
+     diagnostics.missing++;
+    }
+    continue;
+   }
+   diagnostics.exact++;
+   let refCard=matches[0],type=category(refCard),ref=Number(refCard.current_price);
+   if(type==='Autre'){diagnostics.notPriority++;continue}
+   if(!Number.isFinite(ref)||ref<=0){
+    diagnostics.noPrice++;
+    opportunities.push({name:refCard.name,rating:card.rating,type,lowest,count:seen.length,decision:'NO_PRICE',detail:'Carte identifiée, mais aucune référence de prix PS5 exploitable.'});
+    continue;
+   }
+   if(!prices.length){
+    opportunities.push({name:refCard.name,rating:card.rating,type,reference:ref,lowest:0,maxBuy:Math.max(0,Math.floor(ref*.95-Number(settings.minprofit))),net:null,count:seen.length,decision:'NO_LISTING',detail:'Référence PS5 disponible, mais aucune annonce exploitable dans les captures.'});
+    continue;
+   }
+   let maxBuy=Math.max(0,Math.floor(ref*.95-Number(settings.minprofit))),net=Math.floor(ref*.95-lowest);
    opportunities.push({name:refCard.name,rating:card.rating,type,reference:ref,lowest,maxBuy,net,count:seen.length,decision:lowest<=maxBuy?'BUY':'WAIT'});
   }
-  opportunities.sort((a,b)=>b.net-a.net);let buy=opportunities.filter(x=>x.decision==='BUY');
+  opportunities.sort((a,b)=>{
+   const rank={BUY:0,WAIT:1,AMBIGUOUS:2,NO_PRICE:3,NO_LISTING:4};
+   return (rank[a.decision]??9)-(rank[b.decision]??9) || (Number(b.net)||0)-(Number(a.net)||0);
+  });
+  let buy=opportunities.filter(x=>x.decision==='BUY');
   $('headline').textContent=buy.length?buy.length+' piste(s) à vérifier':'Marché sous surveillance';
-  $('opps').textContent=buy.length;$('potential').textContent=fmt(buy.reduce((n,x)=>n+Math.max(0,x.net),0));
+  $('opps').textContent=buy.length;$('potential').textContent=fmt(buy.reduce((n,x)=>n+Math.max(0,Number(x.net)||0),0));
+  $('radarlist').insertAdjacentHTML('afterbegin','<div class="note" style="padding:8px 2px 12px">Diagnostic catalogue : '+diagnostics.requested+' cartes demandées · '+diagnostics.returned+' références renvoyées · '+diagnostics.exact+' correspondances exactes · '+diagnostics.ambiguous+' ambiguïtés · '+diagnostics.missing+' absentes · '+diagnostics.noPrice+' sans prix PS5 · '+diagnostics.notPriority+' hors priorité.</div>');
   render(opportunities);setStatus(captures.length+' relevés synchronisés');
  }catch(e){
   setStatus('Erreur de données',true);$('headline').textContent='Synchronisation impossible';$('subline').textContent=e.message;
   $('radarlist').innerHTML='<div class="empty">'+escape(e.message)+'</div>';
  }finally{$('refresh').disabled=false}
 }
-function render(list){if(!list.length){$('radarlist').innerHTML='<div class="empty">Aucune carte prioritaire exploitable pour le moment.<br>Ouvre le marché EA dans Safari puis lance « Capturer FC27 ».</div>';return}
-$('radarlist').innerHTML=list.map(x=>'<article class="trade"><div class="tradehead"><div><h3>'+escape(x.name)+' · '+x.rating+'</h3><div class="note">'+x.type+' · '+x.count+' observation(s)</div></div><span class="pill '+(x.decision==='BUY'?'good':'warn')+'">'+(x.decision==='BUY'?'À VÉRIFIER':'ATTENDRE')+'</span></div><div class="numbers"><div><small>Prix réf. PS5</small><b>'+fmt(x.reference)+'</b></div><div><small>Annonce la + basse</small><b>'+fmt(x.lowest)+'</b></div><div><small>Max achat</small><b>'+fmt(x.maxBuy)+'</b></div></div><div class="tradefoot"><span class="'+(x.net>=Number(settings.minprofit)?'good':'warn')+'">Net estimé : '+fmt(x.net)+'</span><span>Taxe 5 % incluse</span></div><p class="note">Référence indicative, annonce capturée et potentiellement expirée. Confirme manuellement sur le marché avant achat.</p></article>').join('')}
+function render(list){if(!list.length){$('radarlist').innerHTML+='<div class="empty">Aucune carte prioritaire exploitable pour le moment.<br>Ouvre le marché EA dans Safari puis lance « Capturer FC27 ».</div>';return}
+$('radarlist').innerHTML+=list.map(x=>{
+ let label=x.decision==='BUY'?'À VÉRIFIER':x.decision==='WAIT'?'ATTENDRE':x.decision==='AMBIGUOUS'?'AMBIGUË':x.decision==='NO_PRICE'?'SANS PRIX PS5':'SANS ANNONCE';
+ let pill=x.decision==='BUY'?'good':x.decision==='WAIT'?'warn':'bad';
+ let reference=Number.isFinite(x.reference)&&x.reference>0?'<div><small>Prix réf. PS5</small><b>'+fmt(x.reference)+'</b></div>':'<div><small>Prix réf. PS5</small><b>—</b></div>';
+ let listing=x.lowest>0?'<div><small>Annonce la + basse</small><b>'+fmt(x.lowest)+'</b></div>':'<div><small>Annonce la + basse</small><b>—</b></div>';
+ let max=x.maxBuy>0?'<div><small>Max achat</small><b>'+fmt(x.maxBuy)+'</b></div>':'<div><small>Max achat</small><b>—</b></div>';
+ let net=x.net===null||x.net===undefined?'Net estimé : —':'Net estimé : '+fmt(x.net);
+ return '<article class="trade"><div class="tradehead"><div><h3>'+escape(x.name)+' · '+x.rating+'</h3><div class="note">'+escape(x.type)+' · '+x.count+' observation(s)</div></div><span class="pill '+pill+'">'+label+'</span></div><div class="numbers">'+reference+listing+max+'</div><div class="tradefoot"><span class="'+(Number(x.net)>=Number(settings.minprofit)?'good':'warn')+'">'+net+'</span><span>'+(x.reference?'Taxe 5 % incluse':'À confirmer')+'</span></div><p class="note">'+escape(x.detail||'Référence indicative, annonce capturée et potentiellement expirée. Confirme manuellement sur le marché avant achat.')+'</p></article>';
+ }).join('')}
 function saveTrades(){localStorage.setItem('fctd_trades',JSON.stringify(trades));drawTrades()}
 function drawTrades(){let invested=0,gain=0;trades.forEach(t=>{invested+=t.buy*t.qty;gain+=(t.sell*.95-t.buy)*t.qty});$('invested').textContent=fmt(invested);$('gain').textContent=fmt(gain);$('trades').innerHTML=trades.length?trades.map((t,i)=>'<article class="trade"><div class="tradehead"><div><h3>'+escape(t.name)+'</h3><div class="note">'+t.qty+' carte(s) · Achat '+fmt(t.buy)+' · Revente '+fmt(t.sell)+'</div></div><button class="del" data-del="'+i+'">Supprimer</button></div><div class="tradefoot"><b class="'+(t.sell*.95-t.buy>=0?'good':'bad')+'">Net / carte : '+fmt(t.sell*.95-t.buy)+'</b><span>Taxe déduite</span></div></article>').join(''):'<div class="empty">Ton journal est vide. Enregistre ton premier achat.</div>';$('trades').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{trades.splice(Number(b.dataset.del),1);saveTrades()})}
 $('addtrade').onclick=()=>{let name=$('pname').value.trim(),buy=Number($('pbuy').value),sell=Number($('psell').value),qty=Math.max(1,Number($('pqty').value)||1);if(!name||buy<=0||sell<=0){alert('Renseigne la carte et les deux prix.');return}trades.unshift({name,buy,sell,qty,at:new Date().toISOString()});saveTrades();$('pname').value='';$('pbuy').value='';$('psell').value=''};
