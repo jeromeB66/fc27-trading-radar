@@ -1418,29 +1418,28 @@ async function collectMarket(env, startPage = 1, maxPages = 20) {
    market_raw_snapshots pour réutiliser la table existante, sans migration D1. */
 // Cache edge pour protéger D1 des actualisations répétées du cockpit mobile.
 async function withEdgeJsonCache(key, ttlSeconds, loader) {
-  try {
-    const cache = caches.default;
-    const cacheRequest = new Request("https://fc27-edge-cache.invalid/" + encodeURIComponent(key));
-    const hit = await cache.match(cacheRequest);
-    if (hit) return await hit.json();
-    const data = await loader();
-    // Ne jamais mémoriser une erreur D1 ou une réponse fonctionnelle négative.
-    if (data && data.ok !== false) {
-      const response = new Response(JSON.stringify(data), {
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "public, max-age=" + ttlSeconds
-        }
-      });
-      await cache.put(cacheRequest, response);
-    }
-    return data;
-  } catch (error) {
-    // Si le cache edge est indisponible, le service reste fonctionnel via D1.
-    return await loader();
+  let cache;
+  try { cache = caches.default; } catch { return await loader(); }
+  const cacheRequest = new Request("https://fc27-edge-cache.invalid/" + encodeURIComponent(key));
+  let hit = null;
+  try { hit = await cache.match(cacheRequest); } catch { return await loader(); }
+  if (hit) {
+    try { return await hit.json(); } catch {}
   }
+  // Exécuter le chargement une seule fois : une erreur D1 ne doit jamais provoquer
+  // une seconde lecture immédiate qui aggraverait le quota.
+  const data = await loader();
+  if (data && data.ok !== false) {
+    const response = new Response(JSON.stringify(data), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=" + ttlSeconds
+      }
+    });
+    try { await cache.put(cacheRequest, response); } catch {}
+  }
+  return data;
 }
-
 async function invalidateEdgeCache(key) {
   try {
     await caches.default.delete(
