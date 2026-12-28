@@ -51,7 +51,7 @@ const $=id=>document.getElementById(id),WORKER="https://fc27-market-radar-test.j
 let captures=[];
 const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const cardKey=(n,r)=>normalize(n)+"|"+Number(r);
-function category(c){const t=[c.rarity_name,c.card_type].filter(Boolean).join(" ").toLowerCase();if(t.includes("icon")||t.includes("icône"))return "Icône";if(["special","winter","thunderstruck","promo","totw","team of the week"].some(x=>t.includes(x)))return "Spéciale";if(t.includes("gold"))return "Or";return "Autre";}
+function category(c){const t=[c.rarity_name,c.card_type].filter(Boolean).join(" ").toLowerCase();if(t.includes("icon")||t.includes("icône"))return "Icône";if(t.includes("gold"))return "Or";if(["special","winter","thunderstruck","promo","totw","team of the week","rttk","road to","champions league","europa league","conference league","uefa","future stars","fantasy","birthday","centurions","radioactive","dynasties","showdown","evolutions","futties","shapeshifters","path to glory","make your mark","greats of the game","track stars","flashback","player of the month","potm","fc pro","trophy titans","moments","captains","ultimate succession"].some(x=>t.includes(x)))return "Spéciale";return "Autre";}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const BOOKMARKLET="javascript:(async()=>{try{const key='fc27_mobile_captures_v1',sk='fc27_mobile_synced_v1',mk='fc27_mobile_maxbuy_v1';let max=Number(localStorage.getItem(mk));if(!max){max=Number(prompt('Plafond Max Buy (crédits)','400000'));if(!max)return;localStorage.setItem(mk,String(max));}const els=[...document.querySelectorAll('li.listFUTItem')];const rows=els.map(li=>{const t=li.innerText||'';const names=[...li.querySelectorAll('.name')].map(e=>(e.innerText||e.textContent||'').trim()).filter(Boolean);const name=names.sort((a,b)=>b.length-a.length)[0]||null;const rating=Number((li.querySelector('.rating')?.textContent||'').replace(/\\D/g,''));const m=t.match(/Buy\\s*Now\\s*:?\\s*([\\d,]+)/i);return{name,rating,buyNow:m?Number(m[1].replace(/,/g,'')):null,leftSec:null}}).filter(x=>x.name&&x.rating&&x.buyNow);if(!rows.length){const diag='lignes='+els.length+', noms='+document.querySelectorAll('li.listFUTItem .name').length+', notes='+document.querySelectorAll('li.listFUTItem .rating').length+', prix='+document.querySelectorAll('li.listFUTItem .auctionValue').length+', page='+location.pathname;throw Error('Diagnostic EA : '+diag+'. Envoie-moi ce message.');}const cap={schema:'fc27-market-capture-v1',capturedAt:new Date().toISOString(),pageUrl:location.href,maxBuy:max,rows,source:'iphone-safari-bookmarklet'};const old=JSON.parse(localStorage.getItem(key)||'[]');const arr=Array.isArray(old)?old:(old.captures||[]);arr.push(cap);const kept=arr.slice(-100);localStorage.setItem(key,JSON.stringify(kept));const synced=JSON.parse(localStorage.getItem(sk)||'[]');const todo=kept.filter(c=>!synced.includes(c.capturedAt));const r=await fetch('https://fc27-market-radar-test.jeromeblay.workers.dev/v2/mobile-captures',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({captures:todo})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Erreur serveur');localStorage.setItem(sk,JSON.stringify([...new Set([...synced,...todo.map(c=>c.capturedAt)])].slice(-150)));alert('Synchronisation réussie : '+j.saved+' relevé(s), '+rows.length+' annonces.');}catch(e){alert('Capture/synchronisation : '+e.message);}})()";;
 $("bookmarklet").value=BOOKMARKLET;
@@ -74,7 +74,7 @@ $("refresh").addEventListener("click",loadCaptures);
 loadCaptures();
 async function references(){
  const unique=new Map();for(const c of captures)for(const r of c.rows||[])if(r.name&&Number.isFinite(Number(r.rating)))unique.set(cardKey(r.name,r.rating),{name:r.name,rating:Number(r.rating)});
- const prices={},categories={},missing=[],ambiguous=[],items=[...unique.entries()];
+ const prices={},categories={},missing=[],unpriced=[],ignored=[],ambiguous=[],items=[...unique.entries()];
  $('status').textContent='Catalogue PS5 : recherche groupée de '+items.length+' cartes…';
  const res=await fetch(WORKER+'/v2/cards/batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cards:items.map(([,v])=>v)}),cache:'no-store'});
  let json;try{json=await res.json();}catch{throw Error('Réponse invalide du catalogue PS5 (HTTP '+res.status+').');}
@@ -96,7 +96,7 @@ async function references(){
    const rarity=normalize(candidate.rarity_name||candidate.card_type||"");
    const id=Number(candidate.card_id);
    let group=groups.find(g=>normalize(g.name)===normalize(candidate.name)&&
-    normalize(g.rarity)===rarity&&Math.abs(Number(g.items[0].card_id)-id)===16777216);
+    normalize(g.rarity)===rarity&&Math.abs(Number(g.items[0].card_id)-id)>0&&Math.abs(Number(g.items[0].card_id)-id)%16777216===0);
    if(group)group.items.push(candidate);
    else groups.push({name:candidate.name,rarity:candidate.rarity_name||candidate.card_type||"Type inconnu",items:[candidate]});
   }
@@ -116,18 +116,21 @@ async function references(){
   }
   if(resolved.length===1){
    const match=resolved[0],cat=category(match),price=Number(match.current_price);
-   if(cat!=='Autre'&&price>0){prices[k]=price;categories[k]=cat;}
-   else missing.push(v.name+' '+v.rating);
+   if(cat==='Autre'){ignored.push(v.name+' '+v.rating);}
+   else if(price>0){prices[k]=price;categories[k]=cat;}
+   else unpriced.push(v.name+' '+v.rating);
   }else missing.push(v.name+' '+v.rating);
  }
- return {prices,categories,missing,ambiguous,ambiguousDetails,total:items.length};
+ return {prices,categories,missing,unpriced,ignored,ambiguous,ambiguousDetails,total:items.length};
 }
 function label(d){return ({buy_candidate:"ACHAT À VÉRIFIER",lower:"BAISSER LE PLAFOND",contested:"MARCHÉ DISPUTÉ",collect_more:"PAS ASSEZ DE RECHERCHES",wait:"ATTENDRE",stale:"CAPTURES TROP ANCIENNES",unprofitable:"NON RENTABLE",no_reference:"SANS RÉFÉRENCE"})[d]||d;}
 function render(results,meta){
  const root=$("results");root.replaceChildren();const visible=results.filter(x=>meta.categories[x.key]);const buys=visible.filter(x=>x.decision==="buy_candidate").length;
  $("summary").classList.remove("hidden");
- let detail="<p>"+meta.missing.length+" références absentes · "+meta.ambiguous.length+" correspondances ambiguës. Les références FUT.GG sont indicatives, pas des annonces live.</p>";
- if(meta.missing.length)detail+="<details><summary>Afficher les références absentes ("+meta.missing.length+")</summary><ul>"+meta.missing.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>";
+ let detail="<p>"+meta.missing.length+" cartes introuvables dans le catalogue · "+(meta.unpriced||[]).length+" cartes prioritaires sans prix · "+(meta.ignored||[]).length+" cartes hors périmètre · "+meta.ambiguous.length+" correspondances ambiguës. Les références FUT.GG sont indicatives, pas des annonces live.</p>";
+ if(meta.missing.length)detail+="<details><summary>Afficher les cartes introuvables ("+meta.missing.length+")</summary><ul>"+meta.missing.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>";
+ if(meta.unpriced?.length)detail+="<details><summary>Afficher les cartes prioritaires sans prix ("+meta.unpriced.length+")</summary><ul>"+meta.unpriced.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>";
+ if(meta.ignored?.length)detail+="<details><summary>Afficher les cartes hors périmètre ("+meta.ignored.length+")</summary><ul>"+meta.ignored.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>";
  if(meta.ambiguous.length)detail+="<details><summary>Afficher les correspondances ambiguës ("+meta.ambiguous.length+")</summary><ul>"+meta.ambiguous.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>";
  if(meta.ambiguousDetails?.length)detail+="<details><summary>Voir les versions candidates du catalogue</summary>"+meta.ambiguousDetails.map(item=>"<p><b>"+esc(item.requested)+"</b><br>"+item.candidates.map(c=>esc(c.name)+" · "+esc(c.rarity)+" · "+esc(c.category)+" · ID "+esc(c.cardId)+" · prix "+(c.price?c.price.toLocaleString("fr-FR"):"indisponible")+(c.aliasCount>1?" · "+c.aliasCount+" alias fusionnés":"")+(c.priceConflict?" · prix à contrôler":"")).join("<br>")+"</p>").join("")+"</details>";
  $("summary").innerHTML="<h2>Résultat du radar</h2><p><b>"+visible.length+"</b> cartes prioritaires (spéciales, Icônes, Or) · <b>"+buys+"</b> candidates à vérifier.</p>"+detail;
