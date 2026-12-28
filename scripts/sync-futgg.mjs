@@ -1,0 +1,82 @@
+import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+
+const base = "https://r2.fut.gg/27/";
+const headers = {
+  accept: "application/json",
+  referer: "https://www.fut.gg/",
+  "user-agent": "FC27-Trading-Radar/1.0 (public price reference sync)"
+};
+
+async function getJson(url) {
+  const response = await fetch(url, { headers });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  return response.json();
+}
+
+const manifest = await getJson(base + "manifest.json");
+const version = manifest?._version;
+const indexHash = manifest?.["player-prices-index"];
+const pricesHash = manifest?.["player-prices-ps5-dyn"];
+if (!version || !indexHash || !pricesHash) {
+  throw new Error("FUT.GG manifest missing index or PS5 dynamic dataset.");
+}
+
+const indexUrl = base + `player-prices-index.v${version}.${indexHash}.json`;
+const pricesUrl = base + `player-prices-ps5-dyn.v${version}.${pricesHash}.json`;
+const [index, feed] = await Promise.all([getJson(indexUrl), getJson(pricesUrl)]);
+const deltas = index?.d;
+const values = feed?.p;
+const statuses = feed?.s;
+const firstId = Number(index?.id0);
+
+if (!Number.isSafeInteger(firstId) || firstId <= 0 ||
+    !Array.isArray(deltas) || !Array.isArray(values) ||
+    !Array.isArray(statuses) || deltas.length + 1 !== values.length ||
+    statuses.length !== values.length || values.length < 5000) {
+  throw new Error("Invalid FUT.GG PS5 feed structure; refusing to publish.");
+}
+
+const pricesByEaId = {};
+let eaId = firstId;
+for (let i = 0; i < values.length; i++) {
+  if (i > 0) {
+    const delta = Number(deltas[i - 1]);
+    if (!Number.isSafeInteger(delta) || delta <= 0) {
+      throw new Error(`Invalid EA ID delta at index ${i}.`);
+    }
+    eaId += delta;
+  }
+  const status = Number(statuses[i]);
+  const price = Number(values[i]);
+  if (status === 0 && Number.isFinite(price) && price > 0) {
+    pricesByEaId[String(eaId)] = Math.round(price);
+  }
+}
+const count = Object.keys(pricesByEaId).length;
+if (count < 1000) throw new Error(`Only ${count} valid PS5 prices; refusing to publish.`);
+
+const capturedAt = new Date().toISOString();
+const payload = {
+  schema: "fc27-futgg-ps5-reference-v1",
+  source: "FUT.GG PS5 Dynamic",
+  sourceUrl: "https://www.fut.gg/",
+  capturedAt,
+  datasetVersion: String(version),
+  pricedCards: count,
+  warning: "Reference prices only; these are not live EA market listings.",
+  pricesByEaId
+};
+
+await mkdir("data", { recursive: true });
+const target = "data/futgg-ps5.json";
+let previous = null;
+try { previous = JSON.parse(await readFile(target, "utf8")); } catch {}
+const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+if (previous && previous.datasetVersion === payload.datasetVersion &&
+    digest(previous.pricesByEaId) === digest(payload.pricesByEaId)) {
+  console.log(`No price changes: ${count} valid PS5 reference prices, version ${version}.`);
+} else {
+  await writeFile(target, JSON.stringify(payload));
+  console.log(`Published ${count} PS5 reference prices, version ${version}.`);
+}
