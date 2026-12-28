@@ -1,0 +1,32 @@
+name: Rebuild FUTBIN FC27 player detail action
+on:
+  push:
+    paths:
+      - "scripts/request-futbin-detail-rebuild.mjs"
+      - ".github/workflows/rebuild-futbin-detail.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Demander une nouvelle action fiche joueur à Anakin
+        env:
+          ANAKIN_API_KEY: ${{ secrets.ANAKIN_API_KEY }}
+        run: node scripts/request-futbin-detail-rebuild.mjs
+      - name: Enregistrer la réponse
+        run: |
+          cp data/anakin-futbin-detail-rebuild.json /tmp/detail-rebuild.json
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/detail-rebuild.json data/anakin-futbin-detail-rebuild.json
+          git add data/anakin-futbin-detail-rebuild.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "test: request rebuilt FUTBIN FC27 player detail action"
+          git push
