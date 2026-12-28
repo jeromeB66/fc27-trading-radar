@@ -1,0 +1,75 @@
+{
+  "checkedAt": "2026-12-28T22:13:37.392Z",
+  "response": {
+    "actions": [],
+    "build_request": {
+      "id": "3e2fcfb6-8133-4c77-97aa-70867d843676",
+      "user_id": "39010a4f-92d5-47df-9beb-caaf63c2039a",
+      "organization_id": "39010a4f-92d5-47df-9beb-caaf63c2039a",
+      "website_url": "https://futbin.com/27/player/69/pedro-gonzalez-lopez",
+      "domain": "futbin.com",
+      "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+      "goal": "Create a reliable read-only FC 27 FUTBIN player detail action. Input: game_year (normally 27), player_id (numeric FUTBIN player id), player_slug (slug from FUTBIN). Open the canonical player page https://www.futbin.com/{game_year}/player/{player_id}/{player_slug} with a real browser-rendered session. Return structured JSON containing player name, rating, card version, positions, club, league, nation, player stats, platform-specific current price tiers and price range when displayed. Preserve source values and clearly mark fields unavailable; never invent prices. The action must work for different FC 27 players, not only the example Pedri page. If FUTBIN blocks access, return an explicit blocked_by_site error instead of fabricated data.",
+      "visibility": "private",
+      "status": "pending",
+      "credits_charged": -1,
+      "priority": "unassigned",
+      "team": "unassigned",
+      "tags": [
+        "unassigned"
+      ],
+      "actions": [
+        "player_detail_fc27: Fetch the full FC 27 FUTBIN player card details, stats and platform price tiers for a supplied player id and slug"
+      ],
+      "country": "",
+      "auth": false,
+      "created_at": "2026-12-28T22:11:50.148613Z",
+      "updated_at": "2026-12-28T22:11:50.148613Z",
+      "skipped": []
+    },
+    "catalog_slug": "",
+    "events": [
+      {
+        "phase": "claim",
+        "state": "ok",
+        "detail": "futbin.com",
+        "at": "2026-12-28T22:11:52.686443Z"
+      },
+      {
+        "phase": "capture",
+        "state": "started",
+        "detail": "Opening futbin.com securely",
+        "at": "2026-12-28T22:11:52.886381Z"
+      },
+      {
+        "phase": "capture",
+        "state": "ok",
+        "detail": "Connected to futbin.com",
+        "at": "2026-12-28T22:12:07.554021Z"
+      },
+      {
+        "phase": "preflight",
+        "state": "started",
+        "at": "2026-12-28T22:12:22.764774Z"
+      },
+      {
+        "phase": "preflight",
+        "state": "ok",
+        "at": "2026-12-28T22:12:34.455715Z"
+      },
+      {
+        "phase": "interact",
+        "state": "started",
+        "detail": "Exploring the site — browsing & searching",
+        "at": "2026-12-28T22:13:06.268151Z"
+      }
+    ],
+    "requested_actions": [
+      {
+        "name": "player_detail_fc27",
+        "status": "not_published"
+      }
+    ],
+    "status": "ok"
+  }
+}
