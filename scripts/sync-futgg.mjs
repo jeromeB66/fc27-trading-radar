@@ -70,6 +70,32 @@ const payload = {
 
 await mkdir("data", { recursive: true });
 const target = "data/futgg-ps5.json";
+
+// Keep timestamped snapshots so the radar can build a real reference history.
+// This is historical FUT.GG reference data, not a feed of live EA listings.
+const historyDir = "data/history";
+await mkdir(historyDir, { recursive: true });
+const snapshotName = capturedAt.replace(/[:.]/g, "-") + ".json";
+await writeFile(
+  `${historyDir}/${snapshotName}`,
+  JSON.stringify({
+    schema: "fc27-futgg-ps5-snapshot-v1",
+    capturedAt,
+    datasetVersion: String(version),
+    pricedCards: count,
+    pricesByEaId
+  })
+);
+
+// Retain seven days of snapshots (up to 28 runs at the 6-hour schedule).
+const { readdir, unlink } = await import("node:fs/promises");
+const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+for (const name of await readdir(historyDir)) {
+  if (!name.endsWith(".json")) continue;
+  const stamp = name.replace(/\.json$/, "").replace(/-(\d{2})-(\d{2})-(\d{2})Z$/, "T$1:$2:$3Z");
+  const time = Date.parse(stamp);
+  if (Number.isFinite(time) && time < cutoff) await unlink(`${historyDir}/${name}`);
+}
 let previous = null;
 try { previous = JSON.parse(await readFile(target, "utf8")); } catch {}
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
