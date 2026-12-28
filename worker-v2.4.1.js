@@ -1416,6 +1416,39 @@ async function collectMarket(env, startPage = 1, maxPages = 20) {
 
 /* Captures EA depuis le favori Safari iPhone. Les données sont stockées dans
    market_raw_snapshots pour réutiliser la table existante, sans migration D1. */
+// Cache edge pour protéger D1 des actualisations répétées du cockpit mobile.
+async function withEdgeJsonCache(key, ttlSeconds, loader) {
+  try {
+    const cache = caches.default;
+    const cacheRequest = new Request("https://fc27-edge-cache.invalid/" + encodeURIComponent(key));
+    const hit = await cache.match(cacheRequest);
+    if (hit) return await hit.json();
+    const data = await loader();
+    // Ne jamais mémoriser une erreur D1 ou une réponse fonctionnelle négative.
+    if (data && data.ok !== false) {
+      const response = new Response(JSON.stringify(data), {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=" + ttlSeconds
+        }
+      });
+      await cache.put(cacheRequest, response);
+    }
+    return data;
+  } catch (error) {
+    // Si le cache edge est indisponible, le service reste fonctionnel via D1.
+    return await loader();
+  }
+}
+
+async function invalidateEdgeCache(key) {
+  try {
+    await caches.default.delete(
+      new Request("https://fc27-edge-cache.invalid/" + encodeURIComponent(key))
+    );
+  } catch {}
+}
+
 async function mobileCaptures(request, env, method) {
   const SOURCE = "iPhone EA Web App";
   if (method === "POST") {
@@ -2457,11 +2490,32 @@ export default {
       }
 
       if (url.pathname === "/v2/mobile-captures" && (request.method === "GET" || request.method === "POST")) {
-        return json(await mobileCaptures(request, env, request.method));
+        if (request.method === "GET") {
+          const data = await withEdgeJsonCache(
+            "mobile-captures-v1", 90,
+            () => mobileCaptures(request, env, "GET")
+          );
+          return json(data);
+        }
+        const data = await mobileCaptures(request, env, "POST");
+        if (data.ok && data.saved > 0) await invalidateEdgeCache("mobile-captures-v1");
+        return json(data);
       }
 
       if (url.pathname === "/v2/cards/batch" && request.method === "POST") {
-        return json(await getCardsBatch(request, env));
+        const rawBody = await request.text();
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawBody));
+        const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+        const cachedRequest = new Request(request.url, {
+          method: "POST",
+          headers: request.headers,
+          body: rawBody
+        });
+        const data = await withEdgeJsonCache(
+          "cards-batch-v1-" + hash, 900,
+          () => getCardsBatch(cachedRequest, env)
+        );
+        return json(data);
       }
 
       if (url.pathname === "/v2/cards") {
