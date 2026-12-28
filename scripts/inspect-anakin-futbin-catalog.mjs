@@ -1,6 +1,6 @@
 const key=process.env.ANAKIN_API_KEY||"";
 const headers=key?{"X-API-Key":key}: {};
-const url="https://api.anakin.io/v1/wire/catalog/futbin";
+const url="https://api.anakin.io/v1/wire/catalog/futbin-com";
 const r=await fetch(url,{headers,signal:AbortSignal.timeout(30000)});
 const raw=await r.text();
 console.log("HTTP",r.status,"content-type",r.headers.get("content-type"));
