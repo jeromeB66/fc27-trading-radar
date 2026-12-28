@@ -3,7 +3,7 @@ name: Sync FUTBIN FC27 rankings via Anakin
 on:
   workflow_dispatch:
   schedule:
-    - cron: "41 */6 * * *"
+    - cron: "41 15 * * *"
   push:
     paths:
       - ".github/workflows/sync-futbin-anakin.yml"
