@@ -1187,54 +1187,35 @@ const investmentScoreCapped =
 }
 
 async function fetchFutggSnapshot(env) {
-  const headers = { "Accept": "application/json", "Referer": "https://www.fut.gg/", "User-Agent": "Mozilla/5.0" };
-  let index, prices, version, sourcePath;
-
-  // Preferred fallback: authenticated Crawlora endpoint. API key is a Worker secret,
-  // never a frontend value and never stored in D1 or source control.
-  if (env.CRAWLORA_API_KEY) {
-    const endpoint = "https://api.crawlora.net/api/v1/futgg/fc27/prices?dataset=player-prices-ps5-dyn";
-    let response, lastStatus = 0;
-    // Crawlora peut répondre ponctuellement 503 même si le test isolé réussit.
-    // Trois tentatives au maximum, avec une courte pause, avant d'abandonner sans écrire en D1.
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      response = await fetch(endpoint, {
-        headers: { "Accept": "application/json", "x-api-key": env.CRAWLORA_API_KEY }
-      });
-      lastStatus = response.status;
-      if (response.ok) break;
-      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 3) {
-        throw new Error("Crawlora FUT.GG HTTP " + response.status + " après " + attempt + " tentative(s).");
-      }
-      await new Promise(resolve => setTimeout(resolve, attempt * 700));
-    }
-    if (!response || !response.ok) throw new Error("Crawlora FUT.GG HTTP " + lastStatus + " après 3 tentatives.");
-    const envelope = await response.json();
-    if (Number(envelope?.code) !== 200 || !envelope?.data || typeof envelope.data !== "object") {
-      throw new Error("Réponse Crawlora FUT.GG invalide : code ou données absents.");
-    }
-    const data = envelope.data;
-    index = { id0: data.id0, d: data.d };
-    prices = { p: data.p, s: data.s };
-    version = data.v ?? "unknown";
-    sourcePath = "Crawlora API → FUT.GG PS5 Dynamic";
-  } else {
-    const manifestResponse = await fetch("https://r2.fut.gg/27/manifest.json", { headers });
-    if (!manifestResponse.ok) throw new Error("FUT.GG manifest HTTP " + manifestResponse.status +
-      ". Ajouter le secret Worker CRAWLORA_API_KEY pour utiliser la passerelle documentée.");
-    const manifest = await manifestResponse.json();
-    version = manifest?._version;
-    const indexHash = manifest?.["player-prices-index"];
-    const pricesHash = manifest?.["player-prices-ps5-dyn"];
-    if (!version || !indexHash || !pricesHash) throw new Error("Manifest FUT.GG incomplet : index ou flux PS5 dynamique absent.");
-    const indexUrl = "https://r2.fut.gg/27/player-prices-index.v" + version + "." + indexHash + ".json";
-    const pricesUrl = "https://r2.fut.gg/27/player-prices-ps5-dyn.v" + version + "." + pricesHash + ".json";
-    const [indexResponse, pricesResponse] = await Promise.all([fetch(indexUrl, { headers }), fetch(pricesUrl, { headers })]);
-    if (!indexResponse.ok || !pricesResponse.ok) throw new Error("FUT.GG fichiers prix indisponibles (index " + indexResponse.status + ", PS5 " + pricesResponse.status + ").");
-    [index, prices] = await Promise.all([indexResponse.json(), pricesResponse.json()]);
-    sourcePath = "FUT.GG PS5 Dynamic";
+  // Source directe FUT.GG : manifest public R2 + index EA IDs + publication PS5.
+  // Aucun appel Crawlora ni clé API payante pour les prix.
+  const headers = {
+    "Accept": "application/json",
+    "Referer": "https://www.fut.gg/",
+    "User-Agent": "Mozilla/5.0 FC27-Market-Radar"
+  };
+  const manifestResponse = await fetch("https://r2.fut.gg/27/manifest.json", { headers });
+  if (!manifestResponse.ok) {
+    throw new Error("FUT.GG manifest direct HTTP " + manifestResponse.status + ". Aucun fallback payant n'est utilisé.");
   }
-
+  const manifest = await manifestResponse.json();
+  const version = manifest?._version;
+  const indexHash = manifest?.["player-prices-index"];
+  const pricesHash = manifest?.["player-prices-ps5-dyn"];
+  if (!version || !indexHash || !pricesHash) {
+    throw new Error("Manifest FUT.GG incomplet : index ou flux PS5 dynamique absent.");
+  }
+  const indexUrl = "https://r2.fut.gg/27/player-prices-index.v" + version + "." + indexHash + ".json";
+  const pricesUrl = "https://r2.fut.gg/27/player-prices-ps5-dyn.v" + version + "." + pricesHash + ".json";
+  const [indexResponse, pricesResponse] = await Promise.all([
+    fetch(indexUrl, { headers }),
+    fetch(pricesUrl, { headers })
+  ]);
+  if (!indexResponse.ok || !pricesResponse.ok) {
+    throw new Error("FUT.GG direct indisponible (index HTTP " + indexResponse.status +
+      ", prix PS5 HTTP " + pricesResponse.status + ").");
+  }
+  const [index, prices] = await Promise.all([indexResponse.json(), pricesResponse.json()]);
   const deltas = index?.d, values = prices?.p, statuses = prices?.s, firstId = Number(index?.id0);
   if (!Number.isSafeInteger(firstId) || firstId <= 0 || !Array.isArray(deltas) ||
       !Array.isArray(values) || !Array.isArray(statuses) || deltas.length + 1 !== values.length ||
@@ -1246,7 +1227,9 @@ async function fetchFutggSnapshot(env) {
   for (let i = 0; i < values.length; i++) {
     if (i > 0) {
       const delta = Number(deltas[i - 1]);
-      if (!Number.isSafeInteger(delta) || delta <= 0) throw new Error("Delta EA ID FUT.GG invalide à l'index " + i + ".");
+      if (!Number.isSafeInteger(delta) || delta <= 0) {
+        throw new Error("Delta EA ID FUT.GG invalide à l'index " + i + ".");
+      }
       eaId += delta;
     }
     const status = Number(statuses[i]);
@@ -1257,11 +1240,21 @@ async function fetchFutggSnapshot(env) {
       pricedCount++;
     }
   }
-  if (priceByEaId.size < 1000) throw new Error("Flux FUT.GG rejeté : moins de 1 000 prix PS5 échangeables valides.");
-  return { version: String(version), dataset: "player-prices-ps5-dyn", sourcePath,
-    indexEntries: deltas.length + 1, pricedCount, statusCounts, priceByEaId,
-    raw: JSON.stringify(prices) };
+  if (priceByEaId.size < 1000) {
+    throw new Error("Flux FUT.GG rejeté : moins de 1 000 prix PS5 échangeables valides.");
+  }
+  return {
+    version: String(version),
+    dataset: "player-prices-ps5-dyn",
+    sourcePath: "FUT.GG direct R2 → PS5 Dynamic",
+    indexEntries: deltas.length + 1,
+    pricedCount,
+    statusCounts,
+    priceByEaId,
+    raw: JSON.stringify(prices)
+  };
 }
+
 async function collectMarket(env, startPage = 1, maxPages = 20) {
   if (!env.DB) throw new Error("Binding D1 DB absent.");
   if (!env.CRAWLORA_API_KEY) throw new Error("Secret CRAWLORA_API_KEY absent.");
