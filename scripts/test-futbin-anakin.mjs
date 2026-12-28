@@ -2,11 +2,15 @@ const EA_ID = "67349697";
 const PLAYER_NAME = "Moukoko";
 const BASE = "https://www.futbin.com";
 const ANAKIN = "https://api.anakin.io/v1/url-scraper/scrape";
+const API_KEY = process.env.ANAKIN_API_KEY || "";
 
 async function scrape(url) {
   const response = await fetch(ANAKIN, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...(API_KEY ? { "X-API-Key": API_KEY } : {}),
+    },
     body: JSON.stringify({ url }),
     signal: AbortSignal.timeout(60000),
   });
@@ -73,7 +77,8 @@ function findSeries(value, depth = 0) {
   return null;
 }
 
-console.log("1/3 Recherche FUTBIN via Anakin...");
+if (!API_KEY) throw new Error("Secret ANAKIN_API_KEY absent dans GitHub Actions.");
+console.log("1/3 Recherche FUTBIN via Anakin avec clé privée...");
 const searchUrl = new URL("/search", BASE);
 searchUrl.searchParams.set("year", "27");
 searchUrl.searchParams.set("term", PLAYER_NAME);
