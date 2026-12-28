@@ -1,0 +1,32 @@
+name: Poll FUTBIN FC27 player detail rebuild
+on:
+  push:
+    paths:
+      - "scripts/poll-futbin-detail-build.mjs"
+      - ".github/workflows/poll-futbin-detail-build.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Suivre la reconstruction Anakin
+        env:
+          ANAKIN_API_KEY: ${{ secrets.ANAKIN_API_KEY }}
+        run: node scripts/poll-futbin-detail-build.mjs
+      - name: Enregistrer le statut
+        run: |
+          cp data/anakin-futbin-detail-build-status.json /tmp/detail-status.json
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/detail-status.json data/anakin-futbin-detail-build-status.json
+          git add data/anakin-futbin-detail-build-status.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "test: poll Anakin FUTBIN detail rebuild status"
+          git push
