@@ -1,0 +1,762 @@
+{
+  "capturedAt": "2026-12-28T22:11:06.036Z",
+  "catalog": {
+    "actions": [
+      {
+        "id": "f429d39e-f66a-419a-aea6-8151548bce55",
+        "action_id": "act_futbin_com_market_player_listing",
+        "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+        "name": "Market Player Listing",
+        "description": "Returns the market player list with prices, ratings, clubs, and nations.",
+        "tags": [
+          "futbin",
+          "market",
+          "listing",
+          "players",
+          "pricing"
+        ],
+        "type": "read",
+        "mode": "async",
+        "auth_mode": "none",
+        "auth_required": false,
+        "parameters": [],
+        "credits_per_call": 1,
+        "premium": false,
+        "wheel_version": "1.0.0",
+        "wheel_filename": "act_futbin_com_market_player_listing-1.0.0-py3-none-any.whl",
+        "status": "active",
+        "visibility": "public",
+        "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+        "created_at": "2026-06-01T13:12:13.096743Z",
+        "updated_at": "2026-06-09T16:48:33.594483Z"
+      },
+      {
+        "id": "7d24634b-2b76-4295-ac41-23e40d0048e9",
+        "action_id": "act_futbin_com_pgp_rankings",
+        "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+        "name": "PGP Rankings",
+        "description": "Retrieve gold-rare EA FC player cards from Futbin Player Games Played rankings across the first N pages, sorted by PlayStation games played.",
+        "tags": [
+          "futbin",
+          "ea-fc",
+          "pgp",
+          "player_cards"
+        ],
+        "type": "read",
+        "mode": "async",
+        "auth_mode": "none",
+        "auth_required": false,
+        "parameters": [
+          {
+            "name": "pages",
+            "type": "integer",
+            "default": 5,
+            "required": true,
+            "description": "Number of PGP pages to fetch (30 players per page)"
+          },
+          {
+            "name": "start_page",
+            "type": "integer",
+            "default": 1,
+            "required": false,
+            "description": "First page number to fetch"
+          },
+          {
+            "name": "game_year",
+            "type": "string",
+            "default": "27",
+            "required": false,
+            "description": "Futbin game year path segment (e.g. 27 for FC 27)"
+          },
+          {
+            "name": "version",
+            "type": "string",
+            "default": "gold",
+            "required": false,
+            "description": "Card version filter (gold, silver, bronze, ...)"
+          },
+          {
+            "name": "position",
+            "type": "string",
+            "default": "LB,CB,RB,CAM,CM,CDM,RM,LM,ST,RW,LW",
+            "required": false,
+            "description": "Comma-separated positions to include"
+          },
+          {
+            "name": "pos_type",
+            "type": "string",
+            "default": "all",
+            "required": false,
+            "description": "Position type filter"
+          },
+          {
+            "name": "sort",
+            "type": "string",
+            "default": "games_ps",
+            "required": false,
+            "description": "Sort column (games_ps, games_pc, ...)"
+          },
+          {
+            "name": "order",
+            "type": "string",
+            "default": "desc",
+            "required": false,
+            "description": "Sort order (asc|desc)"
+          }
+        ],
+        "credits_per_call": 1,
+        "premium": false,
+        "wheel_version": "1.0.1",
+        "wheel_filename": "act_futbin_com_pgp_rankings-1.0.1-py3-none-any.whl",
+        "status": "active",
+        "visibility": "public",
+        "build_request_id": "804212fe-e539-443b-9691-8b1ccc13f81b",
+        "created_at": "2026-10-04T16:04:15.77339Z",
+        "updated_at": "2026-10-06T11:28:50.587992Z"
+      },
+      {
+        "id": "7e4e133f-4477-41a9-88d6-55449aa4bfa5",
+        "action_id": "act_futbin_com_player_chemistry_links",
+        "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+        "name": "Player Chemistry Links",
+        "description": "Returns players that share chemistry links, with ratings, positions, and stats.",
+        "tags": [
+          "futbin",
+          "chemistry",
+          "links",
+          "player",
+          "htmx"
+        ],
+        "type": "read",
+        "mode": "async",
+        "auth_mode": "none",
+        "auth_required": false,
+        "parameters": [
+          {
+            "name": "game_year",
+            "type": "string",
+            "default": "26",
+            "required": true,
+            "description": "FUT game year segment used in the Futbin URL path (e.g. 26 for FC26)"
+          },
+          {
+            "name": "player_card_id",
+            "type": "string",
+            "default": "25414",
+            "required": true,
+            "description": "Futbin player card ID used as playerCardId query parameter"
+          },
+          {
+            "name": "link_type",
+            "type": "string",
+            "default": "perfect",
+            "required": false,
+            "description": "Chemistry link filter type (e.g. perfect, strong, hyper)"
+          },
+          {
+            "name": "page",
+            "type": "string",
+            "default": "1",
+            "required": false,
+            "description": "Pagination page number for chemistry link results"
+          },
+          {
+            "name": "player_id",
+            "type": "string",
+            "default": "25414",
+            "required": false,
+            "description": "Player ID for constructing the player page referer URL"
+          },
+          {
+            "name": "player_slug",
+            "type": "string",
+            "default": "da-silva-junior",
+            "required": false,
+            "description": "URL slug for constructing the player page referer URL"
+          }
+        ],
+        "credits_per_call": 2,
+        "premium": false,
+        "wheel_version": "1.0.0",
+        "wheel_filename": "act_futbin_com_player_chemistry_links-1.0.0-py3-none-any.whl",
+        "status": "active",
+        "visibility": "public",
+        "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+        "created_at": "2026-06-01T13:13:18.071816Z",
+        "updated_at": "2026-06-12T08:25:37.619841Z"
+      },
+      {
+        "id": "bc93a4a9-07b0-42a4-a097-e7878cdfd012",
+        "action_id": "act_futbin_com_player_detail",
+        "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+        "name": "Player Details",
+        "description": "Returns full player card detail with stats, pricing tiers, and price range.",
+        "tags": [
+          "futbin",
+          "player",
+          "detail",
+          "stats",
+          "pricing"
+        ],
+        "type": "read",
+        "mode": "async",
+        "auth_mode": "none",
+        "auth_required": false,
+        "parameters": [
+          {
+            "name": "game_year",
+            "type": "string",
+            "default": "26",
+            "required": true,
+            "description": "FUT game year segment in the player detail URL path"
+          },
+          {
+            "name": "player_id",
+            "type": "string",
+            "default": "25414",
+            "required": true,
+            "description": "Futbin numeric player ID in the detail URL path"
+          },
+          {
+            "name": "player_slug",
+            "type": "string",
+            "default": "da-silva-junior",
+            "required": true,
+            "description": "Hyphenated player name slug in the detail URL path"
+          }
+        ],
+        "credits_per_call": 2,
+        "premium": false,
+        "wheel_version": "1.0.0",
+        "wheel_filename": "act_futbin_com_player_detail-1.0.0-py3-none-any.whl",
+        "status": "active",
+        "visibility": "public",
+        "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+        "created_at": "2026-06-01T13:14:20.346439Z",
+        "updated_at": "2026-06-12T08:25:37.619841Z"
+      },
+      {
+        "id": "e0ace411-8517-4f6e-bc73-870d81b2bcda",
+        "action_id": "act_futbin_com_player_reviews_comments",
+        "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+        "name": "Player Reviews",
+        "description": "Returns community reviews and comment threads for a player card.",
+        "tags": [
+          "futbin",
+          "reviews",
+          "comments",
+          "player",
+          "community"
+        ],
+        "type": "read",
+        "mode": "async",
+        "auth_mode": "none",
+        "auth_required": false,
+        "parameters": [
+          {
+            "name": "game_year",
+            "type": "string",
+            "default": "26",
+            "required": true,
+            "description": "FUT game year segment in the comments URL path"
+          },
+          {
+            "name": "page_id",
+            "type": "string",
+            "default": "25414",
+            "required": true,
+            "description": "Player card page ID used as pageId query parameter"
+          },
+          {
+            "name": "page_type",
+            "type": "string",
+            "default": "1",
+            "required": false,
+            "description": "Comment thread page type identifier"
+          },
+          {
+            "name": "player_id",
+            "type": "string",
+            "default": "25414",
+            "required": false,
+            "description": "Player ID for constructing the player page referer URL"
+          },
+          {
+            "name": "player_slug",
+            "type": "string",
+            "default": "da-silva-junior",
+            "required": false,
+            "description": "URL slug for constructing the player page referer URL"
+          }
+        ],
+        "credits_per_call": 2,
+        "premium": false,
+        "wheel_version": "1.0.0",
+        "wheel_filename": "act_futbin_com_player_reviews_comments-1.0.0-py3-none-any.whl",
+        "status": "active",
+        "visibility": "public",
+        "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+        "created_at": "2026-06-01T13:15:21.436831Z",
+        "updated_at": "2026-06-12T08:25:37.619841Z"
+      },
+      {
+        "id": "e589572b-deab-452b-ac96-24524f582a74",
+        "action_id": "act_futbin_com_player_search_autocomplete",
+        "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+        "name": "Player Search",
+        "description": "Returns players matching a keyword with rating, club, and nation.",
+        "tags": [
+          "futbin",
+          "search",
+          "autocomplete",
+          "players",
+          "keyword"
+        ],
+        "type": "read",
+        "mode": "async",
+        "auth_mode": "none",
+        "auth_required": false,
+        "parameters": [
+          {
+            "name": "search_query",
+            "type": "string",
+            "default": "Silva",
+            "required": true,
+            "description": "Player name or keyword to search (maps to query= on the wire)"
+          },
+          {
+            "name": "game_year",
+            "type": "string",
+            "default": "26",
+            "required": true,
+            "description": "FUT game year filter for search results (maps to year= on the wire)"
+          }
+        ],
+        "credits_per_call": 2,
+        "premium": false,
+        "wheel_version": "1.0.0",
+        "wheel_filename": "act_futbin_com_player_search_autocomplete-1.0.0-py3-none-any.whl",
+        "status": "active",
+        "visibility": "public",
+        "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+        "created_at": "2026-06-01T13:16:24.76004Z",
+        "updated_at": "2026-06-12T08:25:37.619841Z"
+      },
+      {
+        "id": "2d9349c6-a170-4bec-94cf-cad143583ba9",
+        "action_id": "act_futbin_com_players_category_navigation",
+        "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+        "name": "Players Index",
+        "description": "Returns a browsable player listing with ratings, prices, and links.",
+        "tags": [
+          "futbin",
+          "players",
+          "navigation",
+          "categories",
+          "browse"
+        ],
+        "type": "read",
+        "mode": "async",
+        "auth_mode": "none",
+        "auth_required": false,
+        "parameters": [],
+        "credits_per_call": 1,
+        "premium": false,
+        "wheel_version": "1.0.0",
+        "wheel_filename": "act_futbin_com_players_category_navigation-1.0.0-py3-none-any.whl",
+        "status": "active",
+        "visibility": "public",
+        "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+        "created_at": "2026-06-01T13:17:21.602063Z",
+        "updated_at": "2026-06-12T08:25:37.619841Z"
+      },
+      {
+        "id": "b88a2e08-5c48-4894-bbd8-7b45e21d9094",
+        "action_id": "act_futbin_com_popular_players_listing",
+        "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+        "name": "Popular Players Listing",
+        "description": "Returns the most popular players with ratings, positions, and market prices.",
+        "tags": [
+          "futbin",
+          "popular",
+          "listing",
+          "players",
+          "pricing"
+        ],
+        "type": "read",
+        "mode": "async",
+        "auth_mode": "none",
+        "auth_required": false,
+        "parameters": [],
+        "credits_per_call": 1,
+        "premium": false,
+        "wheel_version": "1.0.0",
+        "wheel_filename": "act_futbin_com_popular_players_listing-1.0.0-py3-none-any.whl",
+        "status": "active",
+        "visibility": "public",
+        "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+        "created_at": "2026-06-01T13:18:53.26405Z",
+        "updated_at": "2026-06-09T16:48:34.690054Z"
+      }
+    ],
+    "catalog": {
+      "id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+      "slug": "futbin-com",
+      "name": "FUTBIN",
+      "url": "https://futbin.com",
+      "domain": "futbin.com",
+      "category": "entertainment",
+      "description": "EA FC Ultimate Team cards - search, prices, stats, chemistry, and reviews.",
+      "auth_required": true,
+      "auth_types": [],
+      "supported_sources": [],
+      "status": "active",
+      "created_at": "2026-06-01T13:10:34.542379Z",
+      "updated_at": "2026-11-23T09:59:06.600523Z",
+      "action_count": 0
+    },
+    "keep_alive": null
+  },
+  "wanted": [
+    {
+      "id": "f429d39e-f66a-419a-aea6-8151548bce55",
+      "action_id": "act_futbin_com_market_player_listing",
+      "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+      "name": "Market Player Listing",
+      "description": "Returns the market player list with prices, ratings, clubs, and nations.",
+      "tags": [
+        "futbin",
+        "market",
+        "listing",
+        "players",
+        "pricing"
+      ],
+      "type": "read",
+      "mode": "async",
+      "auth_mode": "none",
+      "auth_required": false,
+      "parameters": [],
+      "credits_per_call": 1,
+      "premium": false,
+      "wheel_version": "1.0.0",
+      "wheel_filename": "act_futbin_com_market_player_listing-1.0.0-py3-none-any.whl",
+      "status": "active",
+      "visibility": "public",
+      "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+      "created_at": "2026-06-01T13:12:13.096743Z",
+      "updated_at": "2026-06-09T16:48:33.594483Z"
+    },
+    {
+      "id": "7d24634b-2b76-4295-ac41-23e40d0048e9",
+      "action_id": "act_futbin_com_pgp_rankings",
+      "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+      "name": "PGP Rankings",
+      "description": "Retrieve gold-rare EA FC player cards from Futbin Player Games Played rankings across the first N pages, sorted by PlayStation games played.",
+      "tags": [
+        "futbin",
+        "ea-fc",
+        "pgp",
+        "player_cards"
+      ],
+      "type": "read",
+      "mode": "async",
+      "auth_mode": "none",
+      "auth_required": false,
+      "parameters": [
+        {
+          "name": "pages",
+          "type": "integer",
+          "default": 5,
+          "required": true,
+          "description": "Number of PGP pages to fetch (30 players per page)"
+        },
+        {
+          "name": "start_page",
+          "type": "integer",
+          "default": 1,
+          "required": false,
+          "description": "First page number to fetch"
+        },
+        {
+          "name": "game_year",
+          "type": "string",
+          "default": "27",
+          "required": false,
+          "description": "Futbin game year path segment (e.g. 27 for FC 27)"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "default": "gold",
+          "required": false,
+          "description": "Card version filter (gold, silver, bronze, ...)"
+        },
+        {
+          "name": "position",
+          "type": "string",
+          "default": "LB,CB,RB,CAM,CM,CDM,RM,LM,ST,RW,LW",
+          "required": false,
+          "description": "Comma-separated positions to include"
+        },
+        {
+          "name": "pos_type",
+          "type": "string",
+          "default": "all",
+          "required": false,
+          "description": "Position type filter"
+        },
+        {
+          "name": "sort",
+          "type": "string",
+          "default": "games_ps",
+          "required": false,
+          "description": "Sort column (games_ps, games_pc, ...)"
+        },
+        {
+          "name": "order",
+          "type": "string",
+          "default": "desc",
+          "required": false,
+          "description": "Sort order (asc|desc)"
+        }
+      ],
+      "credits_per_call": 1,
+      "premium": false,
+      "wheel_version": "1.0.1",
+      "wheel_filename": "act_futbin_com_pgp_rankings-1.0.1-py3-none-any.whl",
+      "status": "active",
+      "visibility": "public",
+      "build_request_id": "804212fe-e539-443b-9691-8b1ccc13f81b",
+      "created_at": "2026-10-04T16:04:15.77339Z",
+      "updated_at": "2026-10-06T11:28:50.587992Z"
+    },
+    {
+      "id": "7e4e133f-4477-41a9-88d6-55449aa4bfa5",
+      "action_id": "act_futbin_com_player_chemistry_links",
+      "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+      "name": "Player Chemistry Links",
+      "description": "Returns players that share chemistry links, with ratings, positions, and stats.",
+      "tags": [
+        "futbin",
+        "chemistry",
+        "links",
+        "player",
+        "htmx"
+      ],
+      "type": "read",
+      "mode": "async",
+      "auth_mode": "none",
+      "auth_required": false,
+      "parameters": [
+        {
+          "name": "game_year",
+          "type": "string",
+          "default": "26",
+          "required": true,
+          "description": "FUT game year segment used in the Futbin URL path (e.g. 26 for FC26)"
+        },
+        {
+          "name": "player_card_id",
+          "type": "string",
+          "default": "25414",
+          "required": true,
+          "description": "Futbin player card ID used as playerCardId query parameter"
+        },
+        {
+          "name": "link_type",
+          "type": "string",
+          "default": "perfect",
+          "required": false,
+          "description": "Chemistry link filter type (e.g. perfect, strong, hyper)"
+        },
+        {
+          "name": "page",
+          "type": "string",
+          "default": "1",
+          "required": false,
+          "description": "Pagination page number for chemistry link results"
+        },
+        {
+          "name": "player_id",
+          "type": "string",
+          "default": "25414",
+          "required": false,
+          "description": "Player ID for constructing the player page referer URL"
+        },
+        {
+          "name": "player_slug",
+          "type": "string",
+          "default": "da-silva-junior",
+          "required": false,
+          "description": "URL slug for constructing the player page referer URL"
+        }
+      ],
+      "credits_per_call": 2,
+      "premium": false,
+      "wheel_version": "1.0.0",
+      "wheel_filename": "act_futbin_com_player_chemistry_links-1.0.0-py3-none-any.whl",
+      "status": "active",
+      "visibility": "public",
+      "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+      "created_at": "2026-06-01T13:13:18.071816Z",
+      "updated_at": "2026-06-12T08:25:37.619841Z"
+    },
+    {
+      "id": "bc93a4a9-07b0-42a4-a097-e7878cdfd012",
+      "action_id": "act_futbin_com_player_detail",
+      "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+      "name": "Player Details",
+      "description": "Returns full player card detail with stats, pricing tiers, and price range.",
+      "tags": [
+        "futbin",
+        "player",
+        "detail",
+        "stats",
+        "pricing"
+      ],
+      "type": "read",
+      "mode": "async",
+      "auth_mode": "none",
+      "auth_required": false,
+      "parameters": [
+        {
+          "name": "game_year",
+          "type": "string",
+          "default": "26",
+          "required": true,
+          "description": "FUT game year segment in the player detail URL path"
+        },
+        {
+          "name": "player_id",
+          "type": "string",
+          "default": "25414",
+          "required": true,
+          "description": "Futbin numeric player ID in the detail URL path"
+        },
+        {
+          "name": "player_slug",
+          "type": "string",
+          "default": "da-silva-junior",
+          "required": true,
+          "description": "Hyphenated player name slug in the detail URL path"
+        }
+      ],
+      "credits_per_call": 2,
+      "premium": false,
+      "wheel_version": "1.0.0",
+      "wheel_filename": "act_futbin_com_player_detail-1.0.0-py3-none-any.whl",
+      "status": "active",
+      "visibility": "public",
+      "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+      "created_at": "2026-06-01T13:14:20.346439Z",
+      "updated_at": "2026-06-12T08:25:37.619841Z"
+    },
+    {
+      "id": "e0ace411-8517-4f6e-bc73-870d81b2bcda",
+      "action_id": "act_futbin_com_player_reviews_comments",
+      "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+      "name": "Player Reviews",
+      "description": "Returns community reviews and comment threads for a player card.",
+      "tags": [
+        "futbin",
+        "reviews",
+        "comments",
+        "player",
+        "community"
+      ],
+      "type": "read",
+      "mode": "async",
+      "auth_mode": "none",
+      "auth_required": false,
+      "parameters": [
+        {
+          "name": "game_year",
+          "type": "string",
+          "default": "26",
+          "required": true,
+          "description": "FUT game year segment in the comments URL path"
+        },
+        {
+          "name": "page_id",
+          "type": "string",
+          "default": "25414",
+          "required": true,
+          "description": "Player card page ID used as pageId query parameter"
+        },
+        {
+          "name": "page_type",
+          "type": "string",
+          "default": "1",
+          "required": false,
+          "description": "Comment thread page type identifier"
+        },
+        {
+          "name": "player_id",
+          "type": "string",
+          "default": "25414",
+          "required": false,
+          "description": "Player ID for constructing the player page referer URL"
+        },
+        {
+          "name": "player_slug",
+          "type": "string",
+          "default": "da-silva-junior",
+          "required": false,
+          "description": "URL slug for constructing the player page referer URL"
+        }
+      ],
+      "credits_per_call": 2,
+      "premium": false,
+      "wheel_version": "1.0.0",
+      "wheel_filename": "act_futbin_com_player_reviews_comments-1.0.0-py3-none-any.whl",
+      "status": "active",
+      "visibility": "public",
+      "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+      "created_at": "2026-06-01T13:15:21.436831Z",
+      "updated_at": "2026-06-12T08:25:37.619841Z"
+    },
+    {
+      "id": "e589572b-deab-452b-ac96-24524f582a74",
+      "action_id": "act_futbin_com_player_search_autocomplete",
+      "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
+      "name": "Player Search",
+      "description": "Returns players matching a keyword with rating, club, and nation.",
+      "tags": [
+        "futbin",
+        "search",
+        "autocomplete",
+        "players",
+        "keyword"
+      ],
+      "type": "read",
+      "mode": "async",
+      "auth_mode": "none",
+      "auth_required": false,
+      "parameters": [
+        {
+          "name": "search_query",
+          "type": "string",
+          "default": "Silva",
+          "required": true,
+          "description": "Player name or keyword to search (maps to query= on the wire)"
+        },
+        {
+          "name": "game_year",
+          "type": "string",
+          "default": "26",
+          "required": true,
+          "description": "FUT game year filter for search results (maps to year= on the wire)"
+        }
+      ],
+      "credits_per_call": 2,
+      "premium": false,
+      "wheel_version": "1.0.0",
+      "wheel_filename": "act_futbin_com_player_search_autocomplete-1.0.0-py3-none-any.whl",
+      "status": "active",
+      "visibility": "public",
+      "build_request_id": "faf15ae3-7214-4bda-aa1c-78ca11cacf79",
+      "created_at": "2026-06-01T13:16:24.76004Z",
+      "updated_at": "2026-06-12T08:25:37.619841Z"
+    }
+  ]
+}
