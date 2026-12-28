@@ -30,7 +30,8 @@ jobs:
         run: node scripts/sync-futgg.mjs
       - name: Commit changed reference data
         run: |
-          if git diff --quiet -- data/futgg-ps5.json; then
+          git add data/futgg-ps5.json
+          if git diff --cached --quiet -- data/futgg-ps5.json; then
             echo "No changes to publish."
             exit 0
           fi
