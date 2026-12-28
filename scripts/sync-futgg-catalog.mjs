@@ -19,7 +19,14 @@ const bands = [
 ];
 const cards = new Map();
 
+// Crawlora Free allows 5 requests/minute. Keep a safe 12.5s gap between calls.
+let nextRequestAt = 0;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function fetchPage(min, max, page) {
+  const waitMs = Math.max(0, nextRequestAt - Date.now());
+  if (waitMs) await sleep(waitMs);
+  nextRequestAt = Date.now() + 12_500;
   const url = new URL(API);
   url.searchParams.set("overall__gte", String(min));
   url.searchParams.set("overall__lte", String(max));
