@@ -1,0 +1,32 @@
+name: Test FUTBIN FC27 player detail
+on:
+  push:
+    paths:
+      - "scripts/test-futbin-player-detail.mjs"
+      - ".github/workflows/test-futbin-player-detail.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tester le détail d'un joueur FC27
+        env:
+          ANAKIN_API_KEY: ${{ secrets.ANAKIN_API_KEY }}
+        run: node scripts/test-futbin-player-detail.mjs
+      - name: Enregistrer le résultat du test
+        run: |
+          cp data/futbin-player-detail-test.json /tmp/futbin-player-detail-test.json
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/futbin-player-detail-test.json data/futbin-player-detail-test.json
+          git add data/futbin-player-detail-test.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "test: save FUTBIN FC27 player detail response"
+          git push origin main
