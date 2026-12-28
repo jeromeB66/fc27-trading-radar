@@ -1,0 +1,96 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+
+const API = "https://api.crawlora.net/api/v1/futgg/fc27/players";
+const OUT = "data/futgg-catalog.json";
+const KEY = process.env.CRAWLORA_API_KEY;
+
+if (!KEY) {
+  console.log("CRAWLORA_API_KEY absent: catalogue sync skipped. No paid service or billing is activated.");
+  process.exit(0);
+}
+
+const bands = [
+  [70, 79],
+  [80, 84],
+  [85, 89],
+  [90, 99],
+];
+const cards = new Map();
+
+async function fetchPage(min, max, page) {
+  const url = new URL(API);
+  url.searchParams.set("overall__gte", String(min));
+  url.searchParams.set("overall__lte", String(max));
+  url.searchParams.set("show_holographics", "true");
+  url.searchParams.set("page", String(page));
+  url.searchParams.set("count", "100");
+
+  const response = await fetch(url, {
+    headers: { "x-api-key": KEY, accept: "application/json" },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) {
+    const body = (await response.text()).slice(0, 500);
+    throw new Error(`Crawlora HTTP ${response.status} for OVR ${min}-${max}, page ${page}: ${body}`);
+  }
+  const json = await response.json();
+  const payload = json?.data;
+  const rows = payload?.data;
+  if (!Array.isArray(rows)) {
+    throw new Error(`Unexpected Crawlora response for OVR ${min}-${max}, page ${page}`);
+  }
+  return { rows, next: payload.next, currentPage: payload.currentPage, total: payload.total };
+}
+
+for (const [min, max] of bands) {
+  let page = 1;
+  let pages = 0;
+  while (true) {
+    const result = await fetchPage(min, max, page);
+    pages++;
+    for (const raw of result.rows) {
+      const eaId = Number(raw.eaId);
+      const overall = Number(raw.overall);
+      const name = String(raw.commonName || raw.cardName || "").trim();
+      if (!Number.isSafeInteger(eaId) || eaId <= 0 || !Number.isFinite(overall) || !name) continue;
+      cards.set(eaId, {
+        eaId,
+        name,
+        cardName: raw.cardName ?? null,
+        rating: overall,
+        rarityName: raw.rarityName ?? null,
+        rarityEaId: raw.rarityEaId ?? null,
+        position: raw.position ?? null,
+        isEvolutionPlayerItem: raw.isEvolutionPlayerItem === true,
+        isProvisional: raw.isProvisional === true,
+        basePlayerEaId: raw.basePlayerEaId ?? null,
+        url: raw.url ?? null,
+        cardImageUrl: raw.cardImageUrl ?? null,
+      });
+    }
+    if (result.rows.length === 0 || result.next == null || result.next === false) break;
+    page++;
+    if (pages >= 100) throw new Error(`Pagination safety stop for OVR ${min}-${max}`);
+  }
+  console.log(`OVR ${min}-${max}: ${pages} page(s)`);
+}
+
+if (cards.size < 1000) {
+  throw new Error(`Catalogue validation failed: only ${cards.size} cards found`);
+}
+
+const output = {
+  schema: "fc27-futgg-card-catalog-v1",
+  source: "FUT.GG FC27 player catalogue via Crawlora free API tier",
+  sourceUrl: "https://www.fut.gg/",
+  capturedAt: new Date().toISOString(),
+  cardCount: cards.size,
+  idField: "eaId",
+  warning: "Card metadata only. Market prices are loaded separately from the FUT.GG PS5 dynamic price feed.",
+  cardsByEaId: Object.fromEntries([...cards.entries()].sort((a, b) => a[0] - b[0])),
+};
+
+await mkdir(dirname(OUT), { recursive: true });
+await writeFile(OUT, JSON.stringify(output));
+console.log(`Published ${output.cardCount} card metadata records to ${OUT}`);
