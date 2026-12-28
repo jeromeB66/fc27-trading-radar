@@ -28,6 +28,10 @@ jobs:
           node-version: 22
       - name: Fetch and validate FUT.GG PS5 references
         run: node scripts/sync-futgg.mjs
+      - name: Fetch FUT.GG card catalogue (optional free API key)
+        env:
+          CRAWLORA_API_KEY: ${{ secrets.CRAWLORA_API_KEY }}
+        run: node scripts/sync-futgg-catalog.mjs
       - name: Commit changed reference data
         run: |
           git add -A data/
@@ -37,6 +41,6 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/futgg-ps5.json
-          git commit -m "chore: sync FUT.GG PS5 reference prices"
+          git add data/futgg-ps5.json data/futgg-catalog.json
+          git commit -m "chore: sync FUT.GG market references and card catalogue"
           git push
