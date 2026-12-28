@@ -1,0 +1,32 @@
+name: Inspect Anakin FUTBIN action definitions
+on:
+  push:
+    paths:
+      - "scripts/inspect-anakin-futbin-catalog.mjs"
+      - ".github/workflows/inspect-anakin-futbin-catalog.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lire les définitions du catalogue FUTBIN
+        env:
+          ANAKIN_API_KEY: ${{ secrets.ANAKIN_API_KEY }}
+        run: node scripts/inspect-anakin-futbin-catalog.mjs
+      - name: Enregistrer les définitions
+        run: |
+          cp data/anakin-futbin-catalog-inspection.json /tmp/catalog.json
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/catalog.json data/anakin-futbin-catalog-inspection.json
+          git add data/anakin-futbin-catalog-inspection.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "test: inspect Anakin FUTBIN action definitions"
+          git push
