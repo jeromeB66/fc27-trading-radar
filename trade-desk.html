@@ -13,15 +13,50 @@
 <footer>FC27 Trade Desk · prototype indépendant inspiré du flux FUT Nation/FuZZio · aucune connexion au compte EA</footer>
 <script>
 (()=>{'use strict';
-const API='https://fc27-market-radar-test.jeromeblay.workers.dev';const $=id=>document.getElementById(id);let captures=[],opportunities=[];let settings=JSON.parse(localStorage.getItem('fctd_settings')||'{"minprofit":1000,"capital":340000}');let trades=JSON.parse(localStorage.getItem('fctd_trades')||'[]');
+const API='https://fc27-market-radar-test.jeromeblay.workers.dev';const $=id=>document.getElementById(id);let captures=[],opportunities=[];let settings={minprofit:1000,capital:340000},trades=[];try{settings={...settings,...JSON.parse(localStorage.getItem('fctd_settings')||'{}')}}catch(e){}try{trades=JSON.parse(localStorage.getItem('fctd_trades')||'[]');if(!Array.isArray(trades))trades=[]}catch(e){trades=[]}
 const fmt=n=>Number(n||0).toLocaleString('fr-FR')+' cr';const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function category(c){let t=[c.rarity_name,c.card_type].filter(Boolean).join(' ').toLowerCase();if(t.includes('icon')||t.includes('icône'))return 'Icône';if(t.includes('gold'))return 'Or';if(/special|winter|thunderstruck|promo|totw|team of the week|rttk|road to|uefa|future stars|fantasy|birthday|centurions|radioactive|dynasties|showdown|evolutions|futties|shapeshifters|flashback|player of the month|potm|trophy titans|moments|captains/.test(t))return 'Spéciale';return 'Autre'}
 function setStatus(t,bad=false){$('status').textContent=t;$('status').style.color=bad?'var(--red)':'var(--green)'}
-async function load(){ $('refresh').disabled=true;setStatus('Synchronisation…');try{let r=await fetch(API+'/v2/mobile-captures',{cache:'no-store'});let d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'API indisponible');captures=Array.isArray(d.captures)?d.captures:[];let map=new Map();captures.forEach(c=>(c.rows||[]).forEach(x=>{if(x.name&&x.rating)map.set(norm(x.name)+'|'+x.rating,{name:x.name,rating:Number(x.rating),category:category(x),prices:[]})}));let cards=[...map.values()].filter(x=>x.category!=='Autre');let all=[];captures.forEach(c=>(c.rows||[]).forEach(x=>{if(x.name&&x.rating&&x.buyNow)all.push({...x,capturedAt:c.capturedAt})}));$('scans').textContent=captures.length;$('listings').textContent=all.length;$('subline').textContent=captures.length?'Dernier relevé : '+new Date(captures[captures.length-1].capturedAt).toLocaleString('fr-FR'):'Aucun relevé reçu';if(!cards.length){render([]);$('headline').textContent='En attente de données';setStatus('Aucune capture');return}
-let response=await fetch(API+'/v2/cards/batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cards:cards.map(x=>({name:x.name,rating:x.rating}))})});let cat=await response.json();if(!response.ok||cat.ok===false)throw Error(cat.error||'Catalogue indisponible');let refs=Array.isArray(cat.cards)?cat.cards:[];opportunities=[];
-for(let card of cards){let matches=refs.filter(x=>Number(x.rating)===card.rating&&norm(x.name)===norm(card.name));if(matches.length!==1)continue;let ref=Number(matches[0].current_price);if(!ref||category(matches[0])==='Autre')continue;let seen=all.filter(x=>Number(x.rating)===card.rating&&norm(x.name)===norm(card.name));if(!seen.length)continue;let lowest=Math.min(...seen.map(x=>Number(x.buyNow)).filter(x=>x>0));if(!Number.isFinite(lowest))continue;let maxBuy=Math.floor(ref*.95-Number(settings.minprofit));let net=Math.floor(ref*.95-lowest);opportunities.push({name:card.name,rating:card.rating,type:card.category,reference:ref,lowest,maxBuy,net,count:seen.length,decision:lowest<=maxBuy?'BUY':'WAIT'});}
-opportunities.sort((a,b)=>b.net-a.net);let buy=opportunities.filter(x=>x.decision==='BUY');$('headline').textContent=buy.length?buy.length+' piste(s) à vérifier':'Marché sous surveillance';$('opps').textContent=buy.length;$('potential').textContent=fmt(buy.reduce((n,x)=>n+Math.max(0,x.net),0));render(opportunities);setStatus(captures.length+' relevés synchronisés');
-}catch(e){setStatus('Erreur de données',true);$('headline').textContent='Synchronisation impossible';$('subline').textContent=e.message;$('radarlist').innerHTML='<div class="empty">'+escape(e.message)+'</div>'}finally{$('refresh').disabled=false}}
+async function load(){
+ $('refresh').disabled=true;setStatus('Connexion au Worker…');$('headline').textContent='Chargement du marché';$('subline').textContent='Lecture des captures EA…';
+ try{
+  let r=await fetch(API+'/v2/mobile-captures',{cache:'no-store'});let d=await r.json();
+  if(!r.ok||!d.ok)throw Error(d.error||'Lecture des captures impossible');
+  captures=Array.isArray(d.captures)?d.captures:[];
+  let all=[];let unique=new Map();
+  captures.forEach(c=>(c.rows||[]).forEach(x=>{
+   if(!x.name||!x.rating)return;
+   all.push({...x,capturedAt:c.capturedAt});
+   unique.set(norm(x.name)+'|'+Number(x.rating),{name:x.name,rating:Number(x.rating)});
+  }));
+  $('scans').textContent=captures.length;$('listings').textContent=all.length;
+  $('subline').textContent=captures.length?'Dernier relevé : '+new Date(captures[captures.length-1].capturedAt).toLocaleString('fr-FR'):'Aucun relevé reçu';
+  if(!unique.size){opportunities=[];$('headline').textContent='En attente de captures';$('opps').textContent='0';$('potential').textContent=fmt(0);render([]);setStatus('Aucune capture');return}
+  setStatus('Analyse du catalogue…');
+  let cards=[...unique.values()];
+  let response=await fetch(API+'/v2/cards/batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cards})});
+  let cat=await response.json();if(!response.ok||cat.ok===false)throw Error(cat.error||'Catalogue indisponible');
+  let refs=Array.isArray(cat.cards)?cat.cards:[];opportunities=[];
+  for(let card of cards){
+   let matches=refs.filter(x=>Number(x.rating)===card.rating&&norm(x.name)===norm(card.name));
+   if(matches.length!==1)continue;
+   let refCard=matches[0],type=category(refCard),ref=Number(refCard.current_price);
+   if(type==='Autre'||!Number.isFinite(ref)||ref<=0)continue;
+   let seen=all.filter(x=>Number(x.rating)===card.rating&&norm(x.name)===norm(card.name));
+   let prices=seen.map(x=>Number(x.buyNow)).filter(x=>Number.isFinite(x)&&x>0);
+   if(!prices.length)continue;
+   let lowest=Math.min(...prices),maxBuy=Math.max(0,Math.floor(ref*.95-Number(settings.minprofit))),net=Math.floor(ref*.95-lowest);
+   opportunities.push({name:refCard.name,rating:card.rating,type,reference:ref,lowest,maxBuy,net,count:seen.length,decision:lowest<=maxBuy?'BUY':'WAIT'});
+  }
+  opportunities.sort((a,b)=>b.net-a.net);let buy=opportunities.filter(x=>x.decision==='BUY');
+  $('headline').textContent=buy.length?buy.length+' piste(s) à vérifier':'Marché sous surveillance';
+  $('opps').textContent=buy.length;$('potential').textContent=fmt(buy.reduce((n,x)=>n+Math.max(0,x.net),0));
+  render(opportunities);setStatus(captures.length+' relevés synchronisés');
+ }catch(e){
+  setStatus('Erreur de données',true);$('headline').textContent='Synchronisation impossible';$('subline').textContent=e.message;
+  $('radarlist').innerHTML='<div class="empty">'+escape(e.message)+'</div>';
+ }finally{$('refresh').disabled=false}
+}
 function render(list){if(!list.length){$('radarlist').innerHTML='<div class="empty">Aucune carte prioritaire exploitable pour le moment.<br>Ouvre le marché EA dans Safari puis lance « Capturer FC27 ».</div>';return}
 $('radarlist').innerHTML=list.map(x=>'<article class="trade"><div class="tradehead"><div><h3>'+escape(x.name)+' · '+x.rating</h3><div class="note">'+x.type+' · '+x.count+' observation(s)</div></div><span class="pill '+(x.decision==='BUY'?'good':'warn')+'">'+(x.decision==='BUY'?'À VÉRIFIER':'ATTENDRE')+'</span></div><div class="numbers"><div><small>Prix réf. PS5</small><b>'+fmt(x.reference)+'</b></div><div><small>Annonce la + basse</small><b>'+fmt(x.lowest)+'</b></div><div><small>Max achat</small><b>'+fmt(x.maxBuy)+'</b></div></div><div class="tradefoot"><span class="'+(x.net>=Number(settings.minprofit)?'good':'warn')+'">Net estimé : '+fmt(x.net)+'</span><span>Taxe 5 % incluse</span></div><p class="note">Référence indicative, annonce capturée et potentiellement expirée. Confirme manuellement sur le marché avant achat.</p></article>').join('')}
 function saveTrades(){localStorage.setItem('fctd_trades',JSON.stringify(trades));drawTrades()}
