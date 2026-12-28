@@ -17,6 +17,7 @@ const bands = [
   [85, 89],
   [90, 99],
 ];
+const MAX_PAGES_PER_BAND = 4;
 const cards = new Map();
 
 // Crawlora Free allows 5 requests/minute. Keep a safe 12.5s gap between calls.
@@ -34,10 +35,18 @@ async function fetchPage(min, max, page) {
   url.searchParams.set("page", String(page));
   url.searchParams.set("count", "100");
 
-  const response = await fetch(url, {
-    headers: { "x-api-key": KEY, accept: "application/json" },
-    signal: AbortSignal.timeout(30000),
-  });
+  let response;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    response = await fetch(url, {
+      headers: { "x-api-key": KEY, accept: "application/json" },
+      signal: AbortSignal.timeout(30000),
+    });
+    if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 4) break;
+    const retryAfter = Number(response.headers.get("retry-after"));
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : attempt * 5000;
+    console.log(`Temporary Crawlora HTTP ${response.status}; retry ${attempt}/3 in ${delay}ms.`);
+    await sleep(delay);
+  }
   if (!response.ok) {
     const body = (await response.text()).slice(0, 500);
     throw new Error(`Crawlora HTTP ${response.status} for OVR ${min}-${max}, page ${page}: ${body}`);
@@ -78,14 +87,17 @@ for (const [min, max] of bands) {
       });
     }
     if (result.rows.length === 0 || result.next == null || result.next === false) break;
+    if (pages >= MAX_PAGES_PER_BAND) {
+      console.log(`OVR ${min}-${max}: capped at ${MAX_PAGES_PER_BAND} pages to keep the free sync short and stable.`);
+      break;
+    }
     page++;
-    if (pages >= 100) throw new Error(`Pagination safety stop for OVR ${min}-${max}`);
   }
   console.log(`OVR ${min}-${max}: ${pages} page(s)`);
 }
 
-if (cards.size < 1000) {
-  throw new Error(`Catalogue validation failed: only ${cards.size} cards found`);
+if (cards.size < 500) {
+  throw new Error(`Catalogue validation failed: only ${cards.size} cards found (minimum 500)`);
 }
 
 const output = {
