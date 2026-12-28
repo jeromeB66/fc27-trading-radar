@@ -2438,33 +2438,19 @@ export default {
         });
       }
       if (url.pathname === "/v2/health") {
-
-        const db = await env.DB.prepare(
-
-          "SELECT COUNT(*) AS total FROM cards"
-
-        ).first();
-
+        // Healthcheck sans lecture D1 : il doit rester disponible même si le quota est épuisé.
         return json({
-
           ok: true,
-
           service: "FC27 Market Radar V2",
-
           version: VERSION,
-
           status: "online",
-
-          database: true,
-
-          cards: db.total,
-
+          databaseBinding: Boolean(env.DB),
+          databaseReads: "not_performed",
+          durableCache: Boolean(env.RADAR_CACHE),
           oldApiBinding: Boolean(env.OLD_API),
-
           history: "enabled",
           radarPriceSource: "FUT.GG PS5 Dynamic",
           priceIsLiveMarket: false,
-
           routes: [
 
             "/v2/health",
