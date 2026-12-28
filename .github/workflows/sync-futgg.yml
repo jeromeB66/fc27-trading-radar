@@ -1,6 +1,10 @@
 name: Sync FUT.GG PS5 reference prices
 
 on:
+  push:
+    paths:
+      - ".github/workflows/sync-futgg.yml"
+      - "scripts/sync-futgg.mjs"
   workflow_dispatch:
   schedule:
     - cron: "17 */6 * * *"
