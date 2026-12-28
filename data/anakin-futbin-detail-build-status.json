@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-28T22:13:37.392Z",
+  "checkedAt": "2026-12-28T22:19:47.320Z",
   "response": {
     "actions": [],
     "build_request": {
@@ -62,8 +62,46 @@
         "state": "started",
         "detail": "Exploring the site — browsing & searching",
         "at": "2026-12-28T22:13:06.268151Z"
+      },
+      {
+        "phase": "replay",
+        "state": "started",
+        "action_ref": "player_detail_fc27",
+        "detail": "Checking player_detail_fc27",
+        "at": "2026-12-28T22:18:53.911043Z"
+      },
+      {
+        "phase": "replay",
+        "state": "failed",
+        "action_ref": "player_detail_fc27",
+        "detail": "player_detail_fc27 — no usable data returned",
+        "at": "2026-12-28T22:18:55.991863Z"
+      },
+      {
+        "phase": "triage",
+        "state": "ok",
+        "detail": "Building 1 actions: player_detail_fc27 (SSR player page row 1)",
+        "at": "2026-12-28T22:18:58.243582Z"
+      },
+      {
+        "phase": "replay",
+        "state": "started",
+        "action_ref": "player_detail_fc27",
+        "detail": "Checking player_detail_fc27",
+        "at": "2026-12-28T22:18:58.341478Z"
       }
     ],
+    "pending_input": {
+      "id": "de3a4e7b-0407-4144-8e0a-ce8e60bc5362",
+      "kind": "text",
+      "prompt": "stuck scrolling down on https://www.futbin.com/27/player/69/pedro-gonzalez-lopez. It sees: On Pedro González López EA FC 27 player detail page showing comprehensive stats, chemistry, and price chart. Page has extensive content requiring scrolling. Reply with what the browser should do next.",
+      "options": [
+        "Skip this step and carry on",
+        "Stop here"
+      ],
+      "asked_at": "2026-12-28T22:16:15.556033944Z",
+      "expires_at": "2026-12-28T22:31:15.556033944Z"
+    },
     "requested_actions": [
       {
         "name": "player_detail_fc27",
