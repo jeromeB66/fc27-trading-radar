@@ -6,6 +6,16 @@ const API = "https://api.crawlora.net/api/v1/futgg/fc27/players";
 const OUT = "data/futgg-catalog.json";
 const KEY = process.env.CRAWLORA_API_KEY;
 
+// Refresh the metadata catalogue weekly; price references have their own 6-hour schedule.
+try {
+  const existing = JSON.parse(await readFile(OUT, "utf8"));
+  const ageMs = Date.now() - Date.parse(existing.capturedAt || "");
+  if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 7 * 24 * 60 * 60 * 1000) {
+    console.log(`Catalogue is fresh (${existing.cardCount} cards, ${existing.capturedAt}); weekly refresh not due.`);
+    process.exit(0);
+  }
+} catch {}
+
 if (!KEY) {
   console.log("CRAWLORA_API_KEY absent: catalogue sync skipped. No paid service or billing is activated.");
   process.exit(0);
