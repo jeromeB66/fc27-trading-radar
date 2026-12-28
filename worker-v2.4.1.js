@@ -1441,6 +1441,59 @@ async function invalidateEdgeCache(key) {
   } catch {}
 }
 
+/* Cache durable R2 : D1 n'est plus nécessaire à chaque affichage.
+   Les réponses déjà calculées restent disponibles si D1 atteint son quota.
+   Le cache Edge reste un fallback si le binding R2 n'est pas encore configuré. */
+async function withDurableJsonCache(env, key, ttlSeconds, loader) {
+  const bucket = env.RADAR_CACHE;
+  if (!bucket) return await withEdgeJsonCache(key, ttlSeconds, loader);
+
+  let saved = null;
+  try {
+    const object = await bucket.get(key);
+    if (object) {
+      const body = await object.text();
+      const data = JSON.parse(body);
+      const savedAt = object.customMetadata?.savedAt || null;
+      const ageMs = savedAt ? Date.now() - Date.parse(savedAt) : Infinity;
+      saved = { data, savedAt, ageMs };
+      if (ageMs >= 0 && ageMs <= ttlSeconds * 1000) {
+        return { ...data, _cache: { source: "R2", stale: false, savedAt } };
+      }
+    }
+  } catch (error) {
+    console.error("R2 cache read error:", error?.message || error);
+  }
+
+  try {
+    const data = await loader();
+    if (data && data.ok !== false) {
+      const savedAt = new Date().toISOString();
+      try {
+        await bucket.put(key, JSON.stringify(data), {
+          httpMetadata: { contentType: "application/json; charset=utf-8" },
+          customMetadata: { savedAt }
+        });
+      } catch (error) {
+        console.error("R2 cache write error:", error?.message || error);
+      }
+    }
+    return data;
+  } catch (error) {
+    if (saved) {
+      return {
+        ...saved.data,
+        _cache: { source: "R2", stale: true, savedAt: saved.savedAt,
+          reason: "D1 indisponible : réponse précédente conservée." }
+      };
+    }
+    throw error;
+  }
+}
+async function deleteDurableCache(env, key) {
+  try { if (env.RADAR_CACHE) await env.RADAR_CACHE.delete(key); } catch {}
+}
+
 async function mobileCaptures(request, env, method) {
   const SOURCE = "iPhone EA Web App";
   if (method === "POST") {
@@ -2483,14 +2536,17 @@ export default {
 
       if (url.pathname === "/v2/mobile-captures" && (request.method === "GET" || request.method === "POST")) {
         if (request.method === "GET") {
-          const data = await withEdgeJsonCache(
-            "mobile-captures-v1", 90,
+          const data = await withDurableJsonCache(
+            env, "captures/recent-v1.json", 120,
             () => mobileCaptures(request, env, "GET")
           );
           return json(data);
         }
         const data = await mobileCaptures(request, env, "POST");
-        if (data.ok && data.saved > 0) await invalidateEdgeCache("mobile-captures-v1");
+        if (data.ok && data.saved > 0) {
+          await invalidateEdgeCache("mobile-captures-v1");
+          await deleteDurableCache(env, "captures/recent-v1.json");
+        }
         return json(data);
       }
 
@@ -2503,8 +2559,8 @@ export default {
           headers: request.headers,
           body: rawBody
         });
-        const data = await withEdgeJsonCache(
-          "cards-batch-v1-" + hash, 900,
+        const data = await withDurableJsonCache(
+          env, "batch/" + hash + ".json", 1800,
           () => getCardsBatch(cachedRequest, env)
         );
         return json(data);
@@ -2517,11 +2573,12 @@ export default {
       }
 
       if (url.pathname === "/v2/card") {
-
-        const result = await getCard(url, env);
-
+        const cardId = String(url.searchParams.get("id") || "").replace(/[^0-9]/g, "");
+        const result = await withDurableJsonCache(
+          env, "cards/" + cardId + "/history-v1.json", 21600,
+          () => getCard(url, env)
+        );
         return json(result, result.ok ? 200 : 400);
-
       }
 
       if (url.pathname === "/v2/radar-diagnostics") {
@@ -2538,23 +2595,26 @@ export default {
 // FC27 MARKET RADAR V2 - NOUVELLE ROUTE
 
 if (url.pathname === "/v3/radar") {
-  const result = await getRadarV3(url, env);
+  const cacheKey = "radar/v3-" + encodeURIComponent(url.searchParams.toString() || "default") + ".json";
+  const result = await withDurableJsonCache(
+    env, cacheKey, 900, () => getRadarV3(url, env)
+  );
   return json(result, result.ok ? 200 : 400);
 }
 
 if (url.pathname === "/v2/radar-pro") {
-
-  const result = await getRadarV2(url, env);
-
+  const cacheKey = "radar/pro-v2-" + encodeURIComponent(url.searchParams.toString() || "default") + ".json";
+  const result = await withDurableJsonCache(
+    env, cacheKey, 900, () => getRadarV2(url, env)
+  );
   return json(result, result.ok ? 200 : 400);
-
 }
       if (url.pathname === "/v2/radar") {
-
-        const result = await getRadar(url, env);
-
+        const cacheKey = "radar/legacy-v2-" + encodeURIComponent(url.searchParams.toString() || "default") + ".json";
+        const result = await withDurableJsonCache(
+          env, cacheKey, 900, () => getRadar(url, env)
+        );
         return json(result, result.ok ? 200 : 400);
-
       }
 
       if (url.pathname === "/v2/events") {
