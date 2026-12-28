@@ -1,0 +1,37 @@
+name: Sync FUT.GG PS5 reference prices
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: futgg-reference-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch and validate FUT.GG PS5 references
+        run: node scripts/sync-futgg.mjs
+      - name: Commit changed reference data
+        run: |
+          if git diff --quiet -- data/futgg-ps5.json; then
+            echo "No changes to publish."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/futgg-ps5.json
+          git commit -m "chore: sync FUT.GG PS5 reference prices"
+          git push
