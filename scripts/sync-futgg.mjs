@@ -92,7 +92,7 @@ const { readdir, unlink } = await import("node:fs/promises");
 const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
 for (const name of await readdir(historyDir)) {
   if (!name.endsWith(".json")) continue;
-  const stamp = name.replace(/\.json$/, "").replace(/-(\d{2})-(\d{2})-(\d{2})Z$/, "T$1:$2:$3Z");
+  const stamp = name.replace(/\.json$/, "").replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, "T$1:$2:$3.$4Z");
   const time = Date.parse(stamp);
   if (Number.isFinite(time) && time < cutoff) await unlink(`${historyDir}/${name}`);
 }
