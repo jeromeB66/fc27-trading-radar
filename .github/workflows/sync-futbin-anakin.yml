@@ -32,6 +32,10 @@ jobs:
         run: node scripts/sync-futbin-anakin.mjs
       - name: Publier les données collectées
         run: |
+          cp data/futbin-pgp-rankings.json /tmp/futbin-pgp-rankings.json
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/futbin-pgp-rankings.json data/futbin-pgp-rankings.json
           git add data/futbin-pgp-rankings.json
           if git diff --cached --quiet -- data/futbin-pgp-rankings.json; then
             echo "Aucune modification de données."
@@ -40,5 +44,4 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore: sync FUTBIN FC27 player rankings"
-          git pull --rebase origin main
-          git push
+          git push origin main
