@@ -1,4 +1,4 @@
-name: Test FUTBIN via Anakin (gratuit)
+name: Test FUTBIN via Anakin
 on:
   workflow_dispatch:
   push:
@@ -16,4 +16,6 @@ jobs:
         with:
           node-version: 22
       - name: Tester recherche et courbe FUTBIN via Anakin
+        env:
+          ANAKIN_API_KEY: ${{ secrets.ANAKIN_API_KEY }}
         run: node scripts/test-futbin-anakin.mjs
