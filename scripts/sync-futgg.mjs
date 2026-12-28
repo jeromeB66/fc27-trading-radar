@@ -96,6 +96,35 @@ for (const name of await readdir(historyDir)) {
   const time = Date.parse(stamp);
   if (Number.isFinite(time) && time < cutoff) await unlink(`${historyDir}/${name}`);
 }
+// Build a compact per-card history for the radar (catalogue cards only).
+// This is our own series of FUT.GG PS5 reference snapshots, not EA live sales.
+let catalogueIds = null;
+try {
+  const catalogue = JSON.parse(await readFile("data/futgg-catalog.json", "utf8"));
+  if (catalogue?.cardsByEaId) catalogueIds = new Set(Object.keys(catalogue.cardsByEaId));
+} catch {}
+const historyFiles = (await readdir(historyDir))
+  .filter(name => name.endsWith(".json"))
+  .sort();
+const historySnapshots = [];
+for (const name of historyFiles) {
+  try {
+    const snap = JSON.parse(await readFile(`${historyDir}/${name}`, "utf8"));
+    const compact = {};
+    for (const [id, value] of Object.entries(snap.pricesByEaId || {})) {
+      if ((!catalogueIds || catalogueIds.has(id)) && Number(value) > 0) compact[id] = Number(value);
+    }
+    historySnapshots.push({ capturedAt: snap.capturedAt, pricesByEaId: compact });
+  } catch (error) {
+    console.warn(`Skipping invalid history snapshot ${name}: ${error.message}`);
+  }
+}
+await writeFile("data/futgg-history.json", JSON.stringify({
+  schema: "fc27-futgg-ps5-history-v1",
+  source: "FUT.GG PS5 reference snapshots",
+  snapshots: historySnapshots
+}));
+
 let previous = null;
 try { previous = JSON.parse(await readFile(target, "utf8")); } catch {}
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
