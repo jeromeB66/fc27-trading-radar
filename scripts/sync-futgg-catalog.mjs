@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
+// Re-run the optional catalogue sync on the next push so a newly added repository secret is picked up.
 const API = "https://api.crawlora.net/api/v1/futgg/fc27/players";
 const OUT = "data/futgg-catalog.json";
 const KEY = process.env.CRAWLORA_API_KEY;
