@@ -13,7 +13,3 @@ service = "fc27-trading-api"
 
 [triggers]
 crons = ["0 * * * *"]
-
-[[r2_buckets]]
-binding = "RADAR_CACHE"
-bucket_name = "fc27-radar-cache"
