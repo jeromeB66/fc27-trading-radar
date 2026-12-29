@@ -7,7 +7,7 @@ on:
       - ".github/workflows/refresh-futbin-player-details-batch.yml"
       - "data/futbin-pgp-rankings.json"
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       players_json:
