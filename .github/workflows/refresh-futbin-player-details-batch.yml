@@ -42,4 +42,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/futbin-player-details.json
           git commit -m "data: update FUTBIN FC27 player details batch"
+          # Les collectes de classement peuvent publier pendant le lot de fiches.
+          # Rebaser le cache sur main avant de pousser pour éviter le rejet non-fast-forward.
+          git pull --rebase origin main
           git push
