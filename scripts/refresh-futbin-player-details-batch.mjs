@@ -44,7 +44,7 @@ for(const p of players){
 if(ok>0){
  cache.capturedAt=new Date().toISOString();
  cache.creditsUsed=Number(cache.creditsUsed||0)+credits;
- await fs.writeFile(path,JSON.stringify(cache,null,2)+"\\n");
+ await fs.writeFile(path,JSON.stringify(cache,null,2)+"\n");
 }
 console.log("Bilan:",ok,"fiches récupérées;",failed.length,"échec(s); crédits consommés:",credits);
 if(failed.length)console.log("Fiches à retenter:",JSON.stringify(failed));
