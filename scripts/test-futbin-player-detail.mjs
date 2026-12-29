@@ -3,7 +3,7 @@ if(!API_KEY) throw new Error("Secret ANAKIN_API_KEY absent.");
 const headers={"X-API-Key":API_KEY,"Content-Type":"application/json"};
 async function json(r,label){const t=await r.text();let d;try{d=JSON.parse(t)}catch{throw Error(label+" réponse non JSON: "+t.slice(0,800))}if(!r.ok)throw Error(label+" HTTP "+r.status+": "+JSON.stringify(d).slice(0,1200));return d}
 const action="act_futbin_com_player_detail_fc27";
-const params={game_year:"27",player_id:"69",player_slug:"pedro-gonzalez-lopez"};
+const params={game_year:"27",player_id:"6",player_slug:"aitana-bonmati-conca"};
 console.log("Test détail FUTBIN FC27 pour Pedri...");
 const created=await json(await fetch("https://api.anakin.io/v1/wire/task",{method:"POST",headers,body:JSON.stringify({action_id:action,params}),signal:AbortSignal.timeout(60000)}),"Envoi");
 if(!created.job_id)throw Error("job_id absent: "+JSON.stringify(created).slice(0,1000));
