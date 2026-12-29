@@ -1,0 +1,79 @@
+{
+  "capturedAt": "2026-12-29T09:36:03.498Z",
+  "creditsUsed": 1,
+  "source": "Anakin Wire · FUTBIN FC27",
+  "playersById": {
+    "6": {
+      "blocked_by_site": false,
+      "game_year": "27",
+      "player_id": "6",
+      "player_slug": "aitana-bonmati-conca",
+      "player_name": "Aitana Bonmatí Conca",
+      "rating": 90,
+      "futbin_rating": 90.1,
+      "card_version": "Gold",
+      "primary_position": "CM",
+      "secondary_positions": [
+        "CAM",
+        "CAM",
+        "CAM"
+      ],
+      "nation": "Spain",
+      "league": "Liga F Moeve",
+      "club": "FC Barcelona",
+      "player_stats": {
+        "Pace": 80,
+        "Acceleration": 79,
+        "Sprint Speed": 80,
+        "Shooting": 85,
+        "Att. Position": 88,
+        "Finishing": 88,
+        "Shot Power": 79,
+        "Long Shots": 86,
+        "Volleys": 80,
+        "Penalties": 70,
+        "Passing": 86,
+        "Vision": 91,
+        "Crossing": 74,
+        "FK Acc.": 77,
+        "Short Pass": 92,
+        "Long Pass": 90,
+        "Curve": 78,
+        "Dribbling": 89,
+        "Agility": 80,
+        "Balance": 80,
+        "Reactions": 91,
+        "Ball Control": 90,
+        "Composure": 85,
+        "Defending": 75,
+        "Interceptions": 84,
+        "Heading Acc.": 54,
+        "Def. Aware": 75,
+        "Stand Tackle": 79,
+        "Slide Tackle": 67,
+        "Physical": 72,
+        "Jumping": 74,
+        "Stamina": 77,
+        "Strength": 73,
+        "Aggression": 64
+      },
+      "platform_prices": [
+        {
+          "platform": "playstation",
+          "lowest_bin": 17000,
+          "price_tiers": "17000,17000,17000,17000,17000",
+          "price_range_min": null,
+          "price_range_max": null
+        },
+        {
+          "platform": "pc",
+          "lowest_bin": 14250,
+          "price_tiers": "14250,14250,14250,14250,14250",
+          "price_range_min": null,
+          "price_range_max": null
+        }
+      ],
+      "source_url": "https://www.futbin.com/27/player/6/aitana-bonmati-conca"
+    }
+  }
+}
