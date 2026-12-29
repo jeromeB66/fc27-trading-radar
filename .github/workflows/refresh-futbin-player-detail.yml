@@ -1,0 +1,35 @@
+name: Actualiser une fiche FUTBIN FC27
+on:
+  workflow_dispatch:
+    inputs:
+      player_id:
+        description: "Identifiant FUTBIN du joueur"
+        required: true
+        type: string
+      player_slug:
+        description: "Slug de la fiche FUTBIN (fin de l’URL)"
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Récupérer la fiche via Anakin
+        env:
+          ANAKIN_API_KEY: ${{ secrets.ANAKIN_API_KEY }}
+          PLAYER_ID: ${{ inputs.player_id }}
+          PLAYER_SLUG: ${{ inputs.player_slug }}
+        run: node scripts/refresh-futbin-player-detail.mjs
+      - name: Publier le cache sur GitHub Pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/futbin-player-details.json
+          git commit -m "data: refresh FUTBIN FC27 player detail"
+          git push
