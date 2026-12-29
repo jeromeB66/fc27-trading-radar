@@ -26,61 +26,80 @@ async function readJson(response, label) {
   return data;
 }
 
-console.log("Collecte des classements FUTBIN FC 27...");
-const submitted = await readJson(await fetch(API + "/task", {
-  method: "POST",
-  headers,
-  body: JSON.stringify({ action_id: ACTION, params: PARAMS }),
-  signal: AbortSignal.timeout(60000)
-}), "Envoi Anakin");
-
-const jobId = submitted.job_id;
-if (!jobId) throw new Error("Anakin n'a pas retourné de job_id: " + JSON.stringify(submitted).slice(0, 2000));
-console.log("Tâche Anakin créée:", jobId);
-
-let job = submitted;
-for (let attempt = 0; attempt < 60; attempt++) {
-  if (job.status === "completed" || job.status === "failed") break;
-  await new Promise(resolve => setTimeout(resolve, 2000));
-  job = await readJson(await fetch(API + "/jobs/" + encodeURIComponent(jobId), {
-    headers: { "X-API-Key": API_KEY },
+async function collectVersion(version) {
+  const params = { ...PARAMS, version };
+  console.log("Collecte FUTBIN FC 27 · filtre", version);
+  const submitted = await readJson(await fetch(API + "/task", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ action_id: ACTION, params }),
     signal: AbortSignal.timeout(60000)
-  }), "Lecture du résultat");
-}
-if (job.status !== "completed") {
-  throw new Error("Tâche Anakin échouée ou non terminée: " + JSON.stringify(job.error || job).slice(0, 2500));
+  }), "Envoi Anakin (" + version + ")");
+  const jobId = submitted.job_id;
+  if (!jobId) throw new Error("Anakin n'a pas retourné de job_id: " + JSON.stringify(submitted).slice(0, 1000));
+  let job = submitted;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (job.status === "completed" || job.status === "failed") break;
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    job = await readJson(await fetch(API + "/jobs/" + encodeURIComponent(jobId), {
+      headers: { "X-API-Key": API_KEY },
+      signal: AbortSignal.timeout(60000)
+    }), "Lecture du résultat (" + version + ")");
+  }
+  if (job.status !== "completed") throw new Error("Collecte " + version + " non terminée: " + JSON.stringify(job.error || job).slice(0, 1200));
+  const payload = job.data?.data ?? job.data ?? job;
+  const objects = [];
+  function walk(value) {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") {
+      if (value.player_name && value.player_id != null) objects.push(value);
+      Object.values(value).forEach(walk);
+    }
+  }
+  walk(payload);
+  const unique = new Map();
+  for (const row of objects) {
+    const key = [row.player_id, row.revision || "", row.rating || ""].join("|");
+    if (!unique.has(key)) unique.set(key, { ...row, requested_version: version });
+  }
+  console.log("Filtre", version, ":", unique.size, "cartes reconnues.");
+  return { players: [...unique.values()], creditsUsed: job.credits_used ?? null, params };
 }
 
-const payload = job.data?.data ?? job.data ?? job;
-const objects = [];
-function walk(value) {
-  if (Array.isArray(value)) value.forEach(walk);
-  else if (value && typeof value === "object") {
-    if (value.player_name && value.player_id != null) objects.push(value);
-    Object.values(value).forEach(walk);
+const results = {};
+const failures = {};
+for (const version of ["gold", "special", "icon"]) {
+  try {
+    results[version] = await collectVersion(version);
+  } catch (error) {
+    failures[version] = String(error?.message || error);
+    console.warn("Filtre", version, "indisponible :", failures[version]);
   }
 }
-walk(payload);
-
+if (!results.gold || results.gold.players.length < 10) {
+  throw new Error("Résultat Gold incomplet : publication annulée. " + (failures.gold || ""));
+}
+const allPlayers = Object.values(results).flatMap(result => result.players);
 const unique = new Map();
-for (const row of objects) {
-  const key = [row.player_id, row.revision || "", row.rating || ""].join("|");
+for (const row of allPlayers) {
+  const key = [row.player_id, row.revision || "", row.rating || "", row.requested_version].join("|");
   if (!unique.has(key)) unique.set(key, row);
 }
 const players = [...unique.values()];
-if (players.length < 10) {
-  throw new Error("Résultat FUTBIN incomplet : seulement " + players.length + " joueurs reconnus. Publication annulée.");
-}
-
+const goldPlayers = results.gold.players;
 const output = {
-  schema: "fc27-futbin-pgp-rankings-v1",
+  schema: "fc27-futbin-pgp-rankings-v2",
   source: "FUTBIN via Anakin Wire",
   gameYear: "27",
   capturedAt: new Date().toISOString(),
   action: ACTION,
   parameters: PARAMS,
-  creditsUsed: job.credits_used ?? null,
+  availableVersions: Object.keys(results),
+  failedVersions: failures,
+  rankingsByVersion: Object.fromEntries(Object.entries(results).map(([version, result]) => [version, result.players])),
+  creditsUsed: Object.values(results).reduce((sum, result) => sum + Number(result.creditsUsed || 0), 0),
   playerCount: players.length,
+  goldPlayerCount: goldPlayers.length,
   warning: "Prix FUTBIN de référence, pas des annonces EA PS5 en direct. Vérifier le marché en jeu avant achat.",
   players
 };
