@@ -11,7 +11,13 @@ if(!Array.isArray(players))throw new Error("Liste de joueurs invalide.");
 if(!players.length){
  const ranking=JSON.parse(await fs.readFile("data/futbin-pgp-rankings.json","utf8"));
  players=ranking.players
+  // Priorité aux cartes spéciales pour alimenter d'abord le radar voulu.
+  // Les Icônes passeront avant les Gold dès qu'un classement fiable sera disponible.
   .filter(p=>!cache.playersById[String(p.player_id)])
+  .sort((a,b)=>{
+   const priority={special:0,icon:1,gold:2};
+   return (priority[a.requested_version]??3)-(priority[b.requested_version]??3);
+  })
   .slice(0,20)
   .map(p=>({player_id:String(p.player_id),player_slug:String(p.player_url||"").split("/").filter(Boolean).pop()}));
  console.log("Mode automatique: prochaines fiches non récupérées",players.length);
