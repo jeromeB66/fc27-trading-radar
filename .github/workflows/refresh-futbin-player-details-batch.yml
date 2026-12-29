@@ -24,7 +24,7 @@ jobs:
       - name: Récupérer jusqu'à 20 fiches via Anakin
         env:
           ANAKIN_API_KEY: ${{ secrets.ANAKIN_API_KEY }}
-          PLAYERS_JSON: ${{ inputs.players_json }}
+          PLAYERS_JSON: ${{ github.event.inputs.players_json || '' }}
         run: node scripts/refresh-futbin-player-details-batch.mjs
       - name: Publier le cache
         run: |
