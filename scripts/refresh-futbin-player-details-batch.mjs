@@ -2,15 +2,24 @@ import fs from "node:fs/promises";
 const key=process.env.ANAKIN_API_KEY||"";
 const raw=process.env.PLAYERS_JSON||"[]";
 if(!key)throw new Error("Secret ANAKIN_API_KEY absent.");
-const players=JSON.parse(raw);
-if(!Array.isArray(players)||!players.length)throw new Error("Liste de joueurs vide ou invalide.");
-if(players.length>20)throw new Error("Maximum 20 fiches par lancement pour maîtriser les crédits.");
-const headers={"X-API-Key":key,"Content-Type":"application/json"};
-async function json(r,label){const t=await r.text();let d;try{d=JSON.parse(t)}catch{throw Error(label+" réponse non JSON: "+t.slice(0,500))}if(!r.ok)throw Error(label+" HTTP "+r.status+": "+JSON.stringify(d).slice(0,800));return d}
 const path="data/futbin-player-details.json";
 let cache={capturedAt:null,creditsUsed:0,source:"Anakin Wire · FUTBIN FC27",playersById:{}};
 try{cache=JSON.parse(await fs.readFile(path,"utf8"))}catch{}
 cache.playersById=cache.playersById||{};
+let players=JSON.parse(raw);
+if(!Array.isArray(players))throw new Error("Liste de joueurs invalide.");
+if(!players.length){
+ const ranking=JSON.parse(await fs.readFile("data/futbin-pgp-rankings.json","utf8"));
+ players=ranking.players
+  .filter(p=>!cache.playersById[String(p.player_id)])
+  .slice(0,20)
+  .map(p=>({player_id:String(p.player_id),player_slug:String(p.player_url||"").split("/").filter(Boolean).pop()}));
+ console.log("Mode automatique: prochaines fiches non récupérées",players.length);
+}
+if(!players.length){console.log("Toutes les fiches du classement sont déjà en cache.");process.exit(0);}
+if(players.length>20)throw new Error("Maximum 20 fiches par lancement.");
+const headers={"X-API-Key":key,"Content-Type":"application/json"};
+async function json(r,label){const t=await r.text();let d;try{d=JSON.parse(t)}catch{throw Error(label+" réponse non JSON: "+t.slice(0,500))}if(!r.ok)throw Error(label+" HTTP "+r.status+": "+JSON.stringify(d).slice(0,800));return d}
 let credits=0,ok=0;
 for(const p of players){
  if(!p.player_id||!p.player_slug)throw Error("Chaque joueur doit avoir player_id et player_slug.");
