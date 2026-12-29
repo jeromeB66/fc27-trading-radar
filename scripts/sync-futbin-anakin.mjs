@@ -28,42 +28,57 @@ async function readJson(response, label) {
 
 async function collectVersion(version) {
   const params = { ...PARAMS, version };
-  console.log("Collecte FUTBIN FC 27 · filtre", version);
-  const submitted = await readJson(await fetch(API + "/task", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ action_id: ACTION, params }),
-    signal: AbortSignal.timeout(60000)
-  }), "Envoi Anakin (" + version + ")");
-  const jobId = submitted.job_id;
-  if (!jobId) throw new Error("Anakin n'a pas retourné de job_id: " + JSON.stringify(submitted).slice(0, 1000));
-  let job = submitted;
-  for (let attempt = 0; attempt < 60; attempt++) {
-    if (job.status === "completed" || job.status === "failed") break;
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    job = await readJson(await fetch(API + "/jobs/" + encodeURIComponent(jobId), {
-      headers: { "X-API-Key": API_KEY },
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    console.log("Collecte FUTBIN FC 27 · filtre", version, "· essai", attempt, "/ 3");
+    const submitted = await readJson(await fetch(API + "/task", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action_id: ACTION, params }),
       signal: AbortSignal.timeout(60000)
-    }), "Lecture du résultat (" + version + ")");
-  }
-  if (job.status !== "completed") throw new Error("Collecte " + version + " non terminée: " + JSON.stringify(job.error || job).slice(0, 1200));
-  const payload = job.data?.data ?? job.data ?? job;
-  const objects = [];
-  function walk(value) {
-    if (Array.isArray(value)) value.forEach(walk);
-    else if (value && typeof value === "object") {
-      if (value.player_name && value.player_id != null) objects.push(value);
-      Object.values(value).forEach(walk);
+    }), "Envoi Anakin (" + version + ")");
+    const jobId = submitted.job_id;
+    if (!jobId) throw new Error("Anakin n'a pas retourné de job_id: " + JSON.stringify(submitted).slice(0, 1000));
+    let job = submitted;
+    for (let poll = 0; poll < 60; poll++) {
+      if (job.status === "completed" || job.status === "failed") break;
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      job = await readJson(await fetch(API + "/jobs/" + encodeURIComponent(jobId), {
+        headers: { "X-API-Key": API_KEY },
+        signal: AbortSignal.timeout(60000)
+      }), "Lecture du résultat (" + version + ")");
     }
+    if (job.status !== "completed") {
+      const failure = JSON.stringify(job.error || job);
+      const blocked = /BLOCKED|blocked_by_site|auth_expired/i.test(failure);
+      if (blocked && attempt < 3) {
+        const match = failure.match(/retry_after_seconds[^0-9]*(\d+)/i);
+        const wait = Math.max(65, Number(match?.[1] || 60) + 5);
+        console.warn("FUTBIN bloque temporairement", version, "· nouvelle tentative dans", wait, "secondes.");
+        await new Promise(resolve => setTimeout(resolve, wait * 1000));
+        continue;
+      }
+      throw new Error("Collecte " + version + " non terminée: " + failure.slice(0, 1200));
+    }
+    const payload = job.data?.data ?? job.data ?? job;
+    const objects = [];
+    function walk(value) {
+      if (Array.isArray(value)) value.forEach(walk);
+      else if (value && typeof value === "object") {
+        if (value.player_name && value.player_id != null) objects.push(value);
+        Object.values(value).forEach(walk);
+      }
+    }
+    walk(payload);
+    const unique = new Map();
+    for (const row of objects) {
+      const key = [row.player_id, row.revision || "", row.rating || ""].join("|");
+      if (!unique.has(key)) unique.set(key, { ...row, requested_version: version });
+    }
+    if (!unique.size) throw new Error("Le filtre " + version + " a répondu sans carte exploitable.");
+    console.log("Filtre", version, ":", unique.size, "cartes reconnues.");
+    return { players: [...unique.values()], creditsUsed: job.credits_used ?? null, params };
   }
-  walk(payload);
-  const unique = new Map();
-  for (const row of objects) {
-    const key = [row.player_id, row.revision || "", row.rating || ""].join("|");
-    if (!unique.has(key)) unique.set(key, { ...row, requested_version: version });
-  }
-  console.log("Filtre", version, ":", unique.size, "cartes reconnues.");
-  return { players: [...unique.values()], creditsUsed: job.credits_used ?? null, params };
+  throw new Error("Collecte " + version + " abandonnée après 3 essais.");
 }
 
 const results = {};
