@@ -1,5 +1,11 @@
 name: Ajouter plusieurs fiches FUTBIN FC27
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/refresh-futbin-player-details-batch.mjs"
+      - ".github/workflows/refresh-futbin-player-details-batch.yml"
+      - "data/futbin-pgp-rankings.json"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
