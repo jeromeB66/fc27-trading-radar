@@ -75,8 +75,23 @@ async function collectVersion(version) {
       if (!unique.has(key)) unique.set(key, { ...row, requested_version: version });
     }
     if (!unique.size) throw new Error("Le filtre " + version + " a répondu sans carte exploitable.");
-    console.log("Filtre", version, ":", unique.size, "cartes reconnues.");
-    return { players: [...unique.values()], creditsUsed: job.credits_used ?? null, params };
+    const rows = [...unique.values()];
+    // Ne jamais étiqueter comme spéciale ou icône une carte Gold simplement
+    // parce que l'API a accepté le paramètre. Exiger une révision/type explicite.
+    const verified = version === "gold" ? rows : rows.filter(row => {
+      const identity = [row.revision, row.card_type, row.card_name, row.rarity, row.version]
+        .filter(Boolean).join(" ").toLowerCase();
+      if (version === "icon") return /icon|ic[oô]ne/.test(identity);
+      return identity && !/^normal$/.test(String(row.revision || "").trim().toLowerCase())
+        && !/\bgold\b/.test(identity) && !/\bnormal\b/.test(identity);
+    });
+    if (version !== "gold" && verified.length < 10) {
+      throw new Error("Filtre " + version + " non validé : " + verified.length +
+        " cartes avec un type/révision explicite sur " + rows.length +
+        ". FUTBIN/Anakin semble avoir ignoré le filtre ; données non publiées pour éviter les faux positifs.");
+    }
+    console.log("Filtre", version, ":", verified.length, "cartes validées.");
+    return { players: verified, creditsUsed: job.credits_used ?? null, params };
   }
   throw new Error("Collecte " + version + " abandonnée après 3 essais.");
 }
