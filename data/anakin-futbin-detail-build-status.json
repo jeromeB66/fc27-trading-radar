@@ -1,7 +1,18 @@
 {
-  "checkedAt": "2026-12-28T22:19:47.320Z",
+  "checkedAt": "2026-12-29T09:28:01.396Z",
   "response": {
-    "actions": [],
+    "actions": [
+      {
+        "action_id": "act_futbin_com_player_detail_fc27",
+        "created_at": "2026-12-28T22:31:59.322117Z",
+        "credits_per_call": 1,
+        "description": "Fetch full EA FC 27 FUTBIN player card details, stats, and platform price tiers for a given player id and slug.",
+        "mode": "async",
+        "name": "FC 27 Player Detail",
+        "status": "active",
+        "type": "read"
+      }
+    ],
     "build_request": {
       "id": "3e2fcfb6-8133-4c77-97aa-70867d843676",
       "user_id": "39010a4f-92d5-47df-9beb-caaf63c2039a",
@@ -11,7 +22,7 @@
       "catalog_id": "ec7cb81c-7fd3-42ad-b66d-780b4f46ac4d",
       "goal": "Create a reliable read-only FC 27 FUTBIN player detail action. Input: game_year (normally 27), player_id (numeric FUTBIN player id), player_slug (slug from FUTBIN). Open the canonical player page https://www.futbin.com/{game_year}/player/{player_id}/{player_slug} with a real browser-rendered session. Return structured JSON containing player name, rating, card version, positions, club, league, nation, player stats, platform-specific current price tiers and price range when displayed. Preserve source values and clearly mark fields unavailable; never invent prices. The action must work for different FC 27 players, not only the example Pedri page. If FUTBIN blocks access, return an explicit blocked_by_site error instead of fabricated data.",
       "visibility": "private",
-      "status": "pending",
+      "status": "success",
       "credits_charged": -1,
       "priority": "unassigned",
       "team": "unassigned",
@@ -24,10 +35,11 @@
       "country": "",
       "auth": false,
       "created_at": "2026-12-28T22:11:50.148613Z",
-      "updated_at": "2026-12-28T22:11:50.148613Z",
+      "updated_at": "2026-12-28T22:33:03.340519Z",
+      "completed_at": "2026-12-28T22:33:03.340519Z",
       "skipped": []
     },
-    "catalog_slug": "",
+    "catalog_slug": "futbin-com",
     "events": [
       {
         "phase": "claim",
@@ -89,23 +101,48 @@
         "action_ref": "player_detail_fc27",
         "detail": "Checking player_detail_fc27",
         "at": "2026-12-28T22:18:58.341478Z"
+      },
+      {
+        "phase": "replay",
+        "state": "failed",
+        "action_ref": "player_detail_fc27",
+        "detail": "player_detail_fc27 — flaky",
+        "at": "2026-12-28T22:21:08.652877Z"
+      },
+      {
+        "phase": "author",
+        "state": "ok",
+        "action_ref": "act_futbin_com_player_detail_fc27",
+        "detail": "Built Futbin Com Player Detail Fc27",
+        "at": "2026-12-28T22:31:58.774096Z"
+      },
+      {
+        "phase": "test",
+        "state": "ok",
+        "action_ref": "act_futbin_com_player_detail_fc27",
+        "detail": "Verified Futbin Com Player Detail Fc27",
+        "at": "2026-12-28T22:31:59.014463Z"
+      },
+      {
+        "phase": "publish",
+        "state": "started",
+        "action_ref": "act_futbin_com_player_detail_fc27",
+        "detail": "Publishing Futbin Com Player Detail Fc27",
+        "at": "2026-12-28T22:31:59.120619Z"
+      },
+      {
+        "phase": "publish",
+        "state": "published",
+        "action_ref": "act_futbin_com_player_detail_fc27",
+        "detail": "Futbin Com Player Detail Fc27 — now in your catalog",
+        "at": "2026-12-28T22:31:59.42846Z"
       }
     ],
-    "pending_input": {
-      "id": "de3a4e7b-0407-4144-8e0a-ce8e60bc5362",
-      "kind": "text",
-      "prompt": "stuck scrolling down on https://www.futbin.com/27/player/69/pedro-gonzalez-lopez. It sees: On Pedro González López EA FC 27 player detail page showing comprehensive stats, chemistry, and price chart. Page has extensive content requiring scrolling. Reply with what the browser should do next.",
-      "options": [
-        "Skip this step and carry on",
-        "Stop here"
-      ],
-      "asked_at": "2026-12-28T22:16:15.556033944Z",
-      "expires_at": "2026-12-28T22:31:15.556033944Z"
-    },
     "requested_actions": [
       {
         "name": "player_detail_fc27",
-        "status": "not_published"
+        "status": "published",
+        "action_id": "act_futbin_com_player_detail_fc27"
       }
     ],
     "status": "ok"
