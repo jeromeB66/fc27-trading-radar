@@ -1,5 +1,5 @@
 name = "fc27-market-radar-test"
-main = "worker-v2.4.2.js"
+main = "worker-v2.4.1.js"
 compatibility_date = "2026-12-26"
 
 [[d1_databases]]
