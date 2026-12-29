@@ -21,19 +21,30 @@ if(players.length>20)throw new Error("Maximum 20 fiches par lancement.");
 const headers={"X-API-Key":key,"Content-Type":"application/json"};
 async function json(r,label){const t=await r.text();let d;try{d=JSON.parse(t)}catch{throw Error(label+" réponse non JSON: "+t.slice(0,500))}if(!r.ok)throw Error(label+" HTTP "+r.status+": "+JSON.stringify(d).slice(0,800));return d}
 let credits=0,ok=0;
+const failed=[];
 for(const p of players){
- if(!p.player_id||!p.player_slug)throw Error("Chaque joueur doit avoir player_id et player_slug.");
- console.log("Fiche",p.player_id,p.player_slug);
- const created=await json(await fetch("https://api.anakin.io/v1/wire/task",{method:"POST",headers,body:JSON.stringify({action_id:"act_futbin_com_player_detail_fc27",params:{game_year:"27",player_id:String(p.player_id),player_slug:String(p.player_slug)}}),signal:AbortSignal.timeout(60000)}),"Envoi");
- if(!created.job_id)throw Error("job_id absent pour "+p.player_id);
- let job=created;
- for(let i=0;i<240;i++){if(job.status==="completed"||job.status==="failed")break;await new Promise(r=>setTimeout(r,Math.min(10000,Math.max(2000,Number(job.retry_after_ms)||2000))));job=await json(await fetch("https://api.anakin.io/v1/wire/jobs/"+encodeURIComponent(created.job_id),{headers:{"X-API-Key":key},signal:AbortSignal.timeout(60000)}),"Lecture")}
- if(job.status!=="completed")throw Error("Échec fiche "+p.player_id+": "+JSON.stringify(job.error||job).slice(0,700));
- const d=job.data?.data??job.data??job;
- if(!d.player_id)throw Error("Réponse sans player_id pour "+p.player_id);
- cache.playersById[String(d.player_id)]=d;credits+=Number(job.credits_used||0);ok++;
- console.log("OK",d.player_name,"· crédits",job.credits_used??"?");
+ try{
+  if(!p.player_id||!p.player_slug)throw Error("player_id ou player_slug manquant.");
+  console.log("Fiche",p.player_id,p.player_slug);
+  const created=await json(await fetch("https://api.anakin.io/v1/wire/task",{method:"POST",headers,body:JSON.stringify({action_id:"act_futbin_com_player_detail_fc27",params:{game_year:"27",player_id:String(p.player_id),player_slug:String(p.player_slug)}}),signal:AbortSignal.timeout(60000)}),"Envoi");
+  if(!created.job_id)throw Error("job_id absent.");
+  let job=created;
+  for(let i=0;i<240;i++){if(job.status==="completed"||job.status==="failed")break;await new Promise(r=>setTimeout(r,Math.min(10000,Math.max(2000,Number(job.retry_after_ms)||2000))));job=await json(await fetch("https://api.anakin.io/v1/wire/jobs/"+encodeURIComponent(created.job_id),{headers:{"X-API-Key":key},signal:AbortSignal.timeout(60000)}),"Lecture")}
+  if(job.status!=="completed")throw Error(JSON.stringify(job.error||job).slice(0,700));
+  const d=job.data?.data??job.data??job;
+  if(!d.player_id)throw Error("Réponse sans player_id.");
+  cache.playersById[String(d.player_id)]=d;credits+=Number(job.credits_used||0);ok++;
+  console.log("OK",d.player_name,"· crédits",job.credits_used??"?");
+ }catch(e){
+  failed.push({player_id:String(p.player_id||""),player_slug:String(p.player_slug||""),error:String(e?.message||e).slice(0,700)});
+  console.log("ERREUR fiche",p.player_id,":",String(e?.message||e).slice(0,700));
+  // On continue le lot : une fiche lente ne doit plus bloquer les autres.
+ }
 }
-cache.capturedAt=new Date().toISOString();cache.creditsUsed=Number(cache.creditsUsed||0)+credits;
-await fs.writeFile(path,JSON.stringify(cache,null,2)+"\n");
-console.log("Terminé:",ok,"fiches; crédits consommés:",credits);
+if(ok>0){
+ cache.capturedAt=new Date().toISOString();
+ cache.creditsUsed=Number(cache.creditsUsed||0)+credits;
+ await fs.writeFile(path,JSON.stringify(cache,null,2)+"\\n");
+}
+console.log("Bilan:",ok,"fiches récupérées;",failed.length,"échec(s); crédits consommés:",credits);
+if(failed.length)console.log("Fiches à retenter:",JSON.stringify(failed));
