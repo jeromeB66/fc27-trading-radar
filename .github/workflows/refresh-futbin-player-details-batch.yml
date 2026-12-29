@@ -1,13 +1,18 @@
 name: Ajouter plusieurs fiches FUTBIN FC27
 on:
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       players_json:
-        description: 'Liste JSON, ex. [{"player_id":"69","player_slug":"pedro-gonzalez-lopez"}]'
-        required: true
+        description: 'Liste JSON facultative; vide = prochaines fiches du classement'
+        required: false
         type: string
 permissions:
   contents: write
+concurrency:
+  group: futbin-player-details-batch
+  cancel-in-progress: false
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -16,13 +21,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Récupérer les fiches via Anakin
+      - name: Récupérer jusqu'à 20 fiches via Anakin
         env:
           ANAKIN_API_KEY: ${{ secrets.ANAKIN_API_KEY }}
           PLAYERS_JSON: ${{ inputs.players_json }}
         run: node scripts/refresh-futbin-player-details-batch.mjs
       - name: Publier le cache
         run: |
+          if git diff --quiet -- data/futbin-player-details.json; then
+            echo "Aucune nouvelle fiche à publier."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/futbin-player-details.json
