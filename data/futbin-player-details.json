@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-29T22:18:12.152Z",
-  "creditsUsed": 173,
+  "capturedAt": "2026-12-31T16:42:41.385Z",
+  "creditsUsed": 174,
   "source": "Anakin Wire · FUTBIN FC27",
   "playersById": {
     "1": {
@@ -13603,6 +13603,92 @@
         }
       ],
       "source_url": "https://www.futbin.com/27/player/24368/bruno-miguel-borges-fernandes"
+    },
+    "24370": {
+      "blocked_by_site": false,
+      "game_year": "27",
+      "player_id": "24370",
+      "player_slug": "maria-francesca-caldentey-oliver",
+      "player_name": "María Francesca Caldentey Oliver",
+      "rating": 90,
+      "futbin_rating": 93,
+      "card_version": "Thunderstruck",
+      "primary_position": "CM",
+      "secondary_positions": [
+        "CDM",
+        "CDM",
+        "CDM",
+        "CDM",
+        "CDM",
+        "RB",
+        "CDM",
+        "RM",
+        "LM",
+        "RB",
+        "CDM",
+        "RM",
+        "LM",
+        "LB",
+        "RM",
+        "LM"
+      ],
+      "nation": "Spain",
+      "league": "Barclays WSL",
+      "club": "Arsenal",
+      "player_stats": {
+        "Promo Program": "Thunderstruck",
+        "Pace": 82,
+        "Acceleration": 83,
+        "Sprint Speed": 82,
+        "Shooting": 87,
+        "Att. Position": 85,
+        "Finishing": 90,
+        "Shot Power": 84,
+        "Long Shots": 90,
+        "Volleys": 72,
+        "Penalties": 82,
+        "Passing": 88,
+        "Vision": 90,
+        "Crossing": 85,
+        "FK Acc.": 73,
+        "Short Pass": 90,
+        "Long Pass": 90,
+        "Curve": 82,
+        "Dribbling": 90,
+        "Agility": 93,
+        "Balance": 93,
+        "Reactions": 87,
+        "Ball Control": 91,
+        "Composure": 88,
+        "Defending": 80,
+        "Interceptions": 80,
+        "Heading Acc.": 70,
+        "Def. Aware": 81,
+        "Stand Tackle": 81,
+        "Slide Tackle": 80,
+        "Physical": 83,
+        "Jumping": 78,
+        "Stamina": 94,
+        "Strength": 83,
+        "Aggression": 70
+      },
+      "platform_prices": [
+        {
+          "platform": "playstation",
+          "lowest_bin": 105000,
+          "price_tiers": "105000,107000,107000,108000,108000",
+          "price_range_min": null,
+          "price_range_max": null
+        },
+        {
+          "platform": "pc",
+          "lowest_bin": 99500,
+          "price_tiers": "99500,107000,108000,110000,110000",
+          "price_range_min": null,
+          "price_range_max": null
+        }
+      ],
+      "source_url": "https://www.futbin.com/27/player/24370/maria-francesca-caldentey-oliver"
     },
     "24382": {
       "blocked_by_site": false,
