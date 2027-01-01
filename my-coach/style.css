@@ -116,3 +116,54 @@ main.show-home-menu>#homeMenu{display:block!important}
 .nt-gallery-card small{font-size:10px;color:var(--muted)}
 .nt-gallery-card button{font-size:11px;padding:7px!important}
 #ntSavePlate{display:block;width:100%;margin-top:9px}
+
+/* Journal Nutrition — interface Foodvisor */
+.fv-summary{margin:-12px -12px 16px;padding:24px 18px 14px;background:linear-gradient(145deg,#dce7f0,#cbd9e5);color:#243244;border-radius:20px}
+.fv-topline{display:grid;grid-template-columns:1fr 1.5fr 1fr;align-items:center;gap:8px;text-align:center}
+.fv-consumed,.fv-burned{display:grid;gap:5px;justify-items:center}
+.fv-consumed strong,.fv-burned strong{font-size:25px;font-weight:850;color:#26384d}
+.fv-consumed small,.fv-burned small{font-size:12px;color:#586b7d;font-weight:650}
+.fv-ring{width:min(100%,150px);aspect-ratio:1;border-radius:50%;padding:9px;margin:auto;background:conic-gradient(#fff var(--fv-progress,0%),#ffffff55 0);display:grid;place-items:center}
+.fv-ring>div{width:100%;height:100%;border-radius:50%;background:#d4e0ea;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.fv-ring strong{font-size:26px;color:#fff;font-weight:850}
+.fv-ring b{font-size:17px;color:#34465a}
+.fv-ring small{font-size:12px;color:#526477;font-weight:700}
+.fv-macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px;text-align:center}
+.fv-macros>div{min-width:0;display:grid;gap:5px;justify-items:center}
+.fv-macros i{height:6px;width:100%;max-width:70px;border-radius:8px;background:#ffffffa8;position:relative;overflow:hidden}
+.fv-macros i:after{content:"";position:absolute;inset:0 auto 0 0;width:var(--bar-width,0);background:#637f99}
+.fv-macros b{font-size:12px;color:#33465a}
+.fv-macros small{font-size:11px;color:#5a6e81;font-weight:700}
+.fv-goals-toggle{display:block;margin:14px auto 0;background:transparent;border:0;color:#465b70;font-size:12px;font-weight:750}
+.fv-goals-toggle span{margin-left:8px;font-size:18px}
+.fv-summary .food-goals{margin-top:12px;grid-template-columns:1fr 1fr}
+.fv-summary .food-goals label{font-size:11px;color:#35495e}
+.fv-summary .food-goals input{background:#f7fafc;color:#243244;border-color:#aabaca}
+.fv-date{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:10px;margin:12px 0 18px}
+.fv-date>button{height:44px;border:0;border-radius:50%;background:#f0f5f8;color:#27394b;font-size:30px;font-weight:800}
+.fv-date>strong{height:44px;border-radius:24px;background:#f0f5f8;display:flex;align-items:center;justify-content:center;gap:10px;color:#25364a;font-size:17px}
+.fv-date>button:disabled{opacity:.3}
+.fv-hidden-date{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.fv-meals{display:grid;gap:0}
+.fv-meal{display:grid;grid-template-columns:54px minmax(0,1fr) 52px;align-items:center;gap:12px;padding:17px 4px;border-bottom:1px solid var(--line);min-height:105px}
+.fv-meal-icon{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#f1f5f7;font-size:25px}
+.fv-meal-body{min-width:0;display:grid;gap:4px}
+.fv-meal-body>b{font-size:16px;color:var(--text)}
+.fv-meal-body>small{font-size:12px;color:var(--muted);font-weight:650}
+.fv-add{width:48px;height:48px;border:0;border-radius:50%;background:#243448;color:#fff;font-size:30px;font-weight:400;line-height:1}
+.fv-food-list{display:grid;gap:5px;margin-top:7px}
+.fv-food-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.fv-food-row span{min-width:0;overflow-wrap:anywhere}
+.fv-food-row small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.fv-food-row button{border:0;background:transparent;color:var(--muted);font-size:20px;padding:2px 8px}
+.fv-activity{margin:22px 0 5px;padding:16px;border-radius:20px;background:#edf3f7;color:#27394b}
+.fv-activity-head{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:10px}
+.fv-trophy{font-size:30px}
+.fv-activity-head>div{display:grid;gap:3px}
+.fv-activity-head b{font-size:15px}
+.fv-activity-head small,.fv-activity p{font-size:11px;color:#75879a}
+.fv-activity-head>strong{font-size:12px;color:#75879a;text-align:right}
+.fv-activity p{margin:12px 0 0}
+.fv-food-form{margin-top:18px}
+.fv-food-form[hidden]{display:none}
+@media(max-width:380px){.fv-summary{padding:20px 12px 12px}.fv-ring{width:116px}.fv-ring strong{font-size:22px}.fv-meal{grid-template-columns:46px minmax(0,1fr) 46px;gap:9px}.fv-meal-icon{width:42px;height:42px}.fv-add{width:43px;height:43px}}
