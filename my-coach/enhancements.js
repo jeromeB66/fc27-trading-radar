@@ -24,6 +24,7 @@ q("v2Import").addEventListener("change",async e=>{try{const f=e.target.files[0],
 
 const trend=document.createElement("div");trend.className="v2-trend";trend.innerHTML='<small>ÉVOLUTION DU POIDS</small><div id="v2Spark"></div>';dash.appendChild(trend);
 const drawTrend=()=>{let legacy={};try{legacy=JSON.parse(localStorage.getItem("my_coach_v1")||"{}")}catch{}const vals=legacy.profiles?.[idx()]?.weights||[],recent=vals.slice(-8);if(recent.length<2){q("v2Spark").innerHTML='<small>Ajoute une deuxième pesée pour afficher la courbe.</small>';return}const min=Math.min(...recent.map(x=>x.weight))-0.5,max=Math.max(...recent.map(x=>x.weight))+0.5,pts=recent.map((x,i)=>(8+i*184/(recent.length-1))+','+(52-(x.weight-min)/(max-min)*40)).join(' ');q("v2Spark").innerHTML='<svg viewBox="0 0 200 60" role="img" aria-label="Évolution du poids"><polyline points="'+pts+'" fill="none" stroke="#b7f36b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+q("profileSelect").addEventListener("change",()=>setTimeout(drawTrend,20));q("weightForm").addEventListener("submit",()=>setTimeout(drawTrend,20));
 const baseRender=render;
 render=function(){baseRender();drawTrend()};
 render();
