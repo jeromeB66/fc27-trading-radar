@@ -98,3 +98,11 @@ main.show-home-menu>#homeMenu{display:block!important}
 .home-tile small{display:none!important}
 .home-tile .tile-arrow{display:none!important}
 @media(max-width:360px){.home-grid{gap:11px 9px}.home-tile{min-height:116px;border-radius:16px}.home-tile .icon-orb{width:56px;height:56px}.home-tile b{font-size:13px}}
+
+/* MY COACH — deux colonnes, icônes blanches affinées */
+.home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.home-tile{min-height:132px;border-radius:20px;background:linear-gradient(150deg,#222d40 0%,#151c29 100%);border:1px solid #3b4a61;box-shadow:0 8px 20px #0004}
+.home-tile .icon-orb{width:66px;height:66px;border-radius:21px;background:linear-gradient(145deg,#46536a,#253249);border:1px solid #8290a5;box-shadow:inset 0 1px 0 #ffffff35,0 7px 16px #0005}
+.home-tile .tile-icon{width:34px;height:34px;stroke:#fff;stroke-width:1.75;filter:drop-shadow(0 1px 2px #ffffff35)}
+.home-tile b{font-size:15px;letter-spacing:.15px}
+@media(max-width:360px){.home-grid{gap:11px 9px}.home-tile{min-height:122px}.home-tile .icon-orb{width:60px;height:60px}}
