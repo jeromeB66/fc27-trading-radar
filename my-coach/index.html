@@ -47,7 +47,7 @@ function category(el){
  if(t.includes("cardio & activités")||t.includes("ajouter une activité")||t.includes("activité •"))return "activity";
  if(el.classList.contains("coach-week")||t.includes("objectifs de la semaine")||t.includes("ma semaine"))return "home";
  if(t.includes("aujourd’hui")||t.includes("aujourd'hui"))return "home";
- return "home";
+ return "other";
 }
 main.querySelectorAll(":scope > *").forEach(el=>{
  if(el===pageHead)return;
