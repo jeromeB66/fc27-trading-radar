@@ -21,5 +21,10 @@ q("v2RecList").addEventListener("click",e=>{const b=e.target.closest("[data-rm]"
 q("profileSelect").addEventListener("change",()=>setTimeout(render,0));q("weightForm").addEventListener("submit",()=>setTimeout(render,0));
 q("v2Export").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({app:"MY COACH",legacy:localStorage.getItem("my_coach_v1"),v2:d},null,2)],{type:"application/json"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="my-coach-sauvegarde.json";a.click();URL.revokeObjectURL(u);q("v2Status").textContent="Sauvegarde exportée."});
 q("v2Import").addEventListener("change",async e=>{try{const f=e.target.files[0],o=JSON.parse(await f.text());if(o.app!=="MY COACH"||!o.v2?.p)throw Error();if(o.legacy)localStorage.setItem("my_coach_v1",o.legacy);localStorage.setItem(K,JSON.stringify(o.v2));location.reload()}catch{q("v2Status").textContent="Fichier invalide."}});
+
+const trend=document.createElement("div");trend.className="v2-trend";trend.innerHTML='<small>ÉVOLUTION DU POIDS</small><div id="v2Spark"></div>';dash.appendChild(trend);
+const drawTrend=()=>{let legacy={};try{legacy=JSON.parse(localStorage.getItem("my_coach_v1")||"{}")}catch{}const vals=legacy.profiles?.[idx()]?.weights||[],recent=vals.slice(-8);if(recent.length<2){q("v2Spark").innerHTML='<small>Ajoute une deuxième pesée pour afficher la courbe.</small>';return}const min=Math.min(...recent.map(x=>x.weight))-0.5,max=Math.max(...recent.map(x=>x.weight))+0.5,pts=recent.map((x,i)=>(8+i*184/(recent.length-1))+','+(52-(x.weight-min)/(max-min)*40)).join(' ');q("v2Spark").innerHTML='<svg viewBox="0 0 200 60" role="img" aria-label="Évolution du poids"><polyline points="'+pts+'" fill="none" stroke="#b7f36b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+const baseRender=render;
+render=function(){baseRender();drawTrend()};
 render();
 })();
