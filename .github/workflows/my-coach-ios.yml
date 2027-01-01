@@ -1,11 +1,11 @@
 name: MY COACH iOS build
 
+concurrency:
+  group: my-coach-ios-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
-    paths:
-      - "my-coach-native/**"
-      - ".github/workflows/my-coach-ios.yml"
-  pull_request:
     paths:
       - "my-coach-native/**"
       - ".github/workflows/my-coach-ios.yml"
