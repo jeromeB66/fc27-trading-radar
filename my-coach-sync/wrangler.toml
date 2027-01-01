@@ -1,8 +1,8 @@
 name = "my-coach-sync"
-main = "src/index.js"
+main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "my-coach-sync"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "REMPLACER_PAR_ID_D1"
