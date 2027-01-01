@@ -1,73 +1,103 @@
 import SwiftUI
+import Charts
 
 struct RootTabView: View {
     @EnvironmentObject private var health: HealthKitManager
+    @StateObject private var store = MYCoachStore()
     @State private var selectedProfile = "Jérôme"
 
     var body: some View {
         TabView {
-            DashboardView(selectedProfile: $selectedProfile)
+            DashboardView(profile: $selectedProfile)
+                .environmentObject(store)
                 .tabItem { Label("Accueil", systemImage: "house.fill") }
-            ProfileOverviewView(profile: selectedProfile)
-                .tabItem { Label("Profil", systemImage: "person.crop.circle") }
-            CardioView()
-                .tabItem { Label("Cardio", systemImage: "heart.fill") }
+            TrackingView(profile: selectedProfile)
+                .environmentObject(store)
+                .tabItem { Label("Suivi", systemImage: "chart.xyaxis.line") }
             SportView(profile: selectedProfile)
+                .environmentObject(store)
                 .tabItem { Label("Sport", systemImage: "dumbbell.fill") }
-            ProgressViewScreen()
-                .tabItem { Label("Progression", systemImage: "chart.xyaxis.line") }
+            RecipesView()
+                .environmentObject(store)
+                .tabItem { Label("Recettes", systemImage: "fork.knife") }
+            ProfileView(profile: $selectedProfile)
+                .tabItem { Label("Profil", systemImage: "person.crop.circle") }
         }
-        .tint(.green)
+        .tint(Color(red: 0.45, green: 0.9, blue: 0.55))
+        .preferredColorScheme(.dark)
     }
 }
 
 struct DashboardView: View {
-    @Binding var selectedProfile: String
+    @Binding var profile: String
     @EnvironmentObject private var health: HealthKitManager
+    @EnvironmentObject private var store: MYCoachStore
 
     private var motivation: String {
-        let messages = [
-            "Chaque effort compte. Continue !",
-            "La régularité construit les résultats.",
-            "Aujourd'hui, fais simplement de ton mieux.",
-            "Un petit progrès reste un progrès."
-        ]
+        let messages = ["Chaque effort compte. Continue !", "La régularité construit les résultats.",
+                        "Aujourd'hui, fais simplement de ton mieux.", "Un petit progrès reste un progrès.",
+                        "Tu construis quelque chose de durable."]
         let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
         return messages[day % messages.count]
     }
+
+    private var waterGoal: Int { 2000 }
+    private var stepsGoal: Int { profile == "Sandy" ? 7000 : 8000 }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("MY COACH").font(.largeTitle.bold())
-                    Picker("Profil", selection: $selectedProfile) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("MY COACH").font(.largeTitle.bold())
+                            Text("Ton suivi. Tes progrès. Votre équilibre.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "figure.strengthtraining.traditional")
+                            .font(.system(size: 30)).foregroundStyle(.green)
+                    }
+                    Picker("Espace personnel", selection: $profile) {
                         Text("Jérôme").tag("Jérôme")
                         Text("Sandy").tag("Sandy")
                     }.pickerStyle(.segmented)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("OBJECTIF DU JOUR").font(.caption.bold()).foregroundStyle(.secondary)
-                        Text(selectedProfile == "Sandy" ? "Atteindre 6 000 à 8 000 pas" : "Avancer vers ta prochaine séance")
-                            .font(.title2.bold())
+                        Text("TON OBJECTIF DU JOUR").font(.caption.bold()).foregroundStyle(.secondary)
+                        Text(profile == "Sandy" ? "Marcher entre 6 000 et 8 000 pas" : "Construire ta régularité, séance après séance")
+                            .font(.title3.bold())
                         Text(motivation).foregroundStyle(.green)
                     }.padding().frame(maxWidth: .infinity, alignment: .leading)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
                     HStack {
-                        MetricTile(title: "Pas aujourd'hui", value: health.todaySteps.map { "(Int($0))" } ?? "—", icon: "figure.walk")
-                        MetricTile(title: "FC repos", value: health.restingHeartRate.map { "(Int($0)) bpm" } ?? "—", icon: "heart")
+                        MetricTile(title: "Pas aujourd'hui", value: health.todaySteps.map { Int($0).formatted() } ?? "—", icon: "figure.walk")
+                        MetricTile(title: "Hydratation", value: "\(store.waterToday(profile: profile)) / \(waterGoal) ml", icon: "drop.fill")
                     }
                     HStack {
-                        MetricTile(title: "Dernière FC", value: health.latestHeartRate.map { "(Int($0)) bpm" } ?? "—", icon: "waveform.path.ecg")
-                        MetricTile(title: "Séances importées", value: "(health.workouts.count)", icon: "figure.strengthtraining.traditional")
+                        MetricTile(title: "FC repos", value: health.restingHeartRate.map { "\(Int($0)) bpm" } ?? "—", icon: "heart")
+                        MetricTile(title: "Séances importées", value: "\(health.workouts.count)", icon: "waveform.path.ecg")
+                    }
+                    HStack(spacing: 10) {
+                        Button { store.addWater(profile: profile, milliliters: 250) } label: {
+                            Label("+ 250 ml", systemImage: "drop").frame(maxWidth: .infinity).padding(.vertical, 11)
+                        }.buttonStyle(.borderedProminent)
+                        Button { store.addWater(profile: profile, milliliters: 500) } label: {
+                            Label("+ 500 ml", systemImage: "plus").frame(maxWidth: .infinity).padding(.vertical, 11)
+                        }.buttonStyle(.bordered)
                     }
                     Button { Task { await health.requestReadAccess() } } label: {
-                        Label("Connecter Apple Santé", systemImage: "heart.text.square")
-                            .frame(maxWidth: .infinity).padding()
-                    }.buttonStyle(.borderedProminent)
-                    if let error = health.lastError { Text(error).font(.footnote).foregroundStyle(.red) }
+                        Label("Synchroniser Apple Santé", systemImage: "heart.text.square")
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                    }.buttonStyle(.bordered)
+                    if let error = health.lastError {
+                        Text(error).font(.footnote).foregroundStyle(.red)
+                    }
+                    Text("Les données Santé restent soumises aux autorisations iPhone. Les saisies MY COACH sont enregistrées localement sur cet appareil.")
+                        .font(.caption2).foregroundStyle(.secondary)
                 }.padding()
             }.navigationBarHidden(true)
         }
+        .task { await health.refreshToday() }
     }
 }
 
@@ -78,85 +108,236 @@ struct MetricTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(title, systemImage: icon).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title2.bold()).monospacedDigit()
+            Text(value).font(.headline.bold()).monospacedDigit().minimumScaleFactor(0.75)
         }.frame(maxWidth: .infinity, alignment: .leading).padding()
             .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
-struct ProfileOverviewView: View {
+struct TrackingView: View {
     let profile: String
-    var body: some View {
-        NavigationStack {
-            List {
-                Section(profile) {
-                    Label("Poids et mensurations", systemImage: "ruler")
-                    Label("Objectifs quotidiens", systemImage: "target")
-                    Label("Hydratation", systemImage: "drop")
-                    Label("Historique personnel", systemImage: "calendar")
-                }
-                Section("Espace couple") {
-                    Label("Recettes partagées", systemImage: "fork.knife")
-                    Label("Préparation des repas", systemImage: "carrot")
-                }
-            }.navigationTitle("Mon profil")
-        }
-    }
-}
+    @EnvironmentObject private var store: MYCoachStore
+    @State private var weight = ""
+    @State private var waist = ""
 
-struct CardioView: View {
-    @EnvironmentObject private var health: HealthKitManager
+    private var entries: [BodyEntry] { store.entries(for: profile) }
+
     var body: some View {
         NavigationStack {
             List {
-                Section("Fréquence cardiaque") {
-                    LabeledContent("Dernière mesure", value: health.latestHeartRate.map { "(Int($0)) bpm" } ?? "Non disponible")
-                    LabeledContent("Au repos", value: health.restingHeartRate.map { "(Int($0)) bpm" } ?? "Non disponible")
+                Section("Nouvelle pesée") {
+                    TextField("Poids en kg", text: $weight).keyboardType(.decimalPad)
+                    TextField("Tour de taille en cm (facultatif)", text: $waist).keyboardType(.decimalPad)
+                    Button("Enregistrer la mesure") {
+                        guard let w = Double(weight.replacingOccurrences(of: ",", with: ".")), w > 0 else { return }
+                        let v = Double(waist.replacingOccurrences(of: ",", with: "."))
+                        store.addBody(profile: profile, weight: w, waist: v)
+                        weight = ""; waist = ""
+                    }.disabled(Double(weight.replacingOccurrences(of: ",", with: ".")) == nil)
                 }
-                Section("Données disponibles") {
-                    Text("Les mesures et graphiques détaillés seront ajoutés à partir de l'historique Santé.")
-                    Text("Les zones cardio et la récupération ne seront affichées que si les données nécessaires sont présentes.")
+                Section("Évolution du poids") {
+                    if entries.count > 1 {
+                        Chart(entries) { item in
+                            LineMark(x: .value("Date", item.date), y: .value("Poids", item.weight))
+                                .interpolationMethod(.catmullRom)
+                            PointMark(x: .value("Date", item.date), y: .value("Poids", item.weight))
+                        }.frame(height: 190)
+                    } else {
+                        Text("Ajoute au moins deux pesées pour afficher ta courbe.")
+                            .foregroundStyle(.secondary)
+                    }
+                    if let latest = entries.last {
+                        LabeledContent("Dernier poids", value: String(format: "%.1f kg", latest.weight))
+                    }
                 }
-            }.navigationTitle("Cardio")
+                Section("Historique") {
+                    ForEach(entries.reversed()) { item in
+                        HStack {
+                            Text(item.date.formatted(date: .abbreviated, time: .omitted))
+                            Spacer()
+                            Text(String(format: "%.1f kg", item.weight)).bold()
+                            if let waist = item.waist {
+                                Text("· \(Int(waist)) cm").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Section("Hydratation du jour") {
+                    LabeledContent("Total", value: "\(store.waterToday(profile: profile)) ml")
+                    Button("+ 250 ml") { store.addWater(profile: profile, milliliters: 250) }
+                    Button("+ 500 ml") { store.addWater(profile: profile, milliliters: 500) }
+                }
+            }.navigationTitle("Mon suivi")
         }
     }
 }
 
 struct SportView: View {
     let profile: String
+    @EnvironmentObject private var health: HealthKitManager
+    @EnvironmentObject private var store: MYCoachStore
+    @State private var title = ""
+    @State private var duration = "60"
+    @State private var notes = ""
+
     var body: some View {
         NavigationStack {
             List {
                 if profile == "Jérôme" {
-                    Section("Musculation") {
-                        Text("Upper A"); Text("Lower A"); Text("Upper B"); Text("Lower B")
-                    }
-                    Section("Synchronisation") {
-                        Text("Les séances enregistrées dans Apple Santé seront importées. Les détails séries / répétitions / charges dépendront des données fournies par Zepp.")
+                    Section("Programme musculation") {
+                        Label("Upper A · Haut du corps", systemImage: "dumbbell")
+                        Label("Lower A · Bas du corps", systemImage: "figure.strengthtraining.traditional")
+                        Label("Upper B · Haut du corps", systemImage: "dumbbell")
+                        Label("Lower B · Bas du corps", systemImage: "figure.strengthtraining.traditional")
                     }
                 } else {
-                    Section("Activité de Sandy") {
-                        Text("Marche : objectif de 6 000 à 8 000 pas par jour")
-                        Text("Piscine : 2 séances par semaine")
+                    Section("Objectifs de Sandy") {
+                        Label("Marche : 6 000 à 8 000 pas par jour", systemImage: "figure.walk")
+                        Label("Natation : 2 séances par semaine", systemImage: "figure.pool.swim")
                     }
                 }
+                Section("Enregistrer une séance") {
+                    TextField("Nom de la séance", text: $title)
+                    TextField("Durée en minutes", text: $duration).keyboardType(.numberPad)
+                    TextField("Notes (facultatif)", text: $notes)
+                    Button("Ajouter à mon historique") {
+                        guard !title.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                        store.addTraining(profile: profile, title: title, duration: Int(duration) ?? 0, notes: notes)
+                        title = ""; duration = "60"; notes = ""
+                    }.disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                Section("Séances Apple Santé · 30 derniers jours") {
+                    if health.workouts.isEmpty {
+                        Text("Aucune séance importée pour le moment. Vérifie que Zepp enregistre bien les entraînements dans Santé.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(health.workouts, id: \.uuid) { workout in
+                            VStack(alignment: .leading) {
+                                Text(workout.workoutActivityType.name).bold()
+                                Text("\(workout.startDate.formatted(date: .abbreviated, time: .shortened)) · \(Int(workout.duration / 60)) min")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Section("Mon historique MY COACH") {
+                    ForEach(store.trainingEntries.filter { $0.profile == profile }.sorted { $0.date > $1.date }) { item in
+                        VStack(alignment: .leading) {
+                            Text(item.title).bold()
+                            Text("\(item.date.formatted(date: .abbreviated, time: .omitted)) · \(item.durationMinutes) min")
+                                .font(.caption).foregroundStyle(.secondary)
+                            if !item.notes.isEmpty { Text(item.notes).font(.caption) }
+                        }
+                    }
+                }
+                Text("Les exercices, séries, répétitions et charges seront détaillés dans le carnet de musculation. Apple Santé ne transmet pas toujours ces informations depuis Zepp.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }.navigationTitle("Sport")
         }
     }
 }
 
-struct ProgressViewScreen: View {
+struct RecipesView: View {
+    @EnvironmentObject private var store: MYCoachStore
+    @State private var showingAdd = false
     var body: some View {
         NavigationStack {
             List {
-                Section("Courbes d'évolution") {
-                    Label("Poids", systemImage: "scalemass")
-                    Label("Mensurations", systemImage: "ruler")
-                    Label("Cardio", systemImage: "heart")
-                    Label("Activité et entraînements", systemImage: "figure.run")
+                Section("Espace couple") {
+                    Text("Recettes communes, portions ajustables pour chacun et préparation des repas.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
-                Text("Les graphiques seront alimentés par les historiques personnels synchronisés.")
-            }.navigationTitle("Progression")
+                ForEach(store.recipes) { recipe in
+                    NavigationLink {
+                        RecipeDetailView(recipe: recipe)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(recipe.title).bold()
+                            Text("\(recipe.calories) kcal · \(recipe.protein) g protéines")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Recettes")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) {
+                Button { showingAdd = true } label: { Image(systemName: "plus") }
+            } }
+            .sheet(isPresented: $showingAdd) { AddRecipeView().environmentObject(store) }
+        }
+    }
+}
+
+struct RecipeDetailView: View {
+    let recipe: Recipe
+    var body: some View {
+        List {
+            Section("Valeurs indicatives") {
+                LabeledContent("Calories", value: "\(recipe.calories) kcal")
+                LabeledContent("Protéines", value: "\(recipe.protein) g")
+            }
+            Section("Ingrédients") { Text(recipe.ingredients) }
+            Section("Préparation") { Text(recipe.instructions) }
+        }.navigationTitle(recipe.title)
+    }
+}
+
+struct AddRecipeView: View {
+    @EnvironmentObject private var store: MYCoachStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var ingredients = ""
+    @State private var instructions = ""
+    @State private var calories = ""
+    @State private var protein = ""
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Nom de la recette", text: $title)
+                TextField("Ingrédients et quantités", text: $ingredients, axis: .vertical)
+                TextField("Instructions", text: $instructions, axis: .vertical)
+                TextField("Calories par portion", text: $calories).keyboardType(.numberPad)
+                TextField("Protéines (g)", text: $protein).keyboardType(.numberPad)
+            }
+            .navigationTitle("Nouvelle recette")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer") {
+                        store.recipes.append(Recipe(title: title, ingredients: ingredients,
+                                                    instructions: instructions,
+                                                    calories: Int(calories) ?? 0, protein: Int(protein) ?? 0))
+                        dismiss()
+                    }.disabled(title.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+struct ProfileView: View {
+    @Binding var profile: String
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Espaces personnels") {
+                    Picker("Profil actif", selection: $profile) {
+                        Text("Jérôme").tag("Jérôme")
+                        Text("Sandy").tag("Sandy")
+                    }
+                    Text("Chaque profil conserve ses pesées, son hydratation et son historique d'entraînement sur cet appareil.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("Espace couple") {
+                    Label("Recettes partagées", systemImage: "fork.knife")
+                    Label("Préparation des repas", systemImage: "carrot")
+                    Label("Objectifs communs", systemImage: "person.2")
+                }
+                Section("Confidentialité") {
+                    Text("Les données de suivi sont actuellement stockées localement. Le partage entre deux iPhone nécessitera une connexion sécurisée et une base cloud.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }.navigationTitle("Profil")
         }
     }
 }
