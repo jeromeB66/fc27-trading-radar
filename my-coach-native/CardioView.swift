@@ -15,6 +15,8 @@ struct CardioView: View {
                                    value: health.restingHeartRate.map { "\(Int($0)) bpm" } ?? "—")
                     LabeledContent("Calories actives",
                                    value: health.activeEnergyToday.map { "\(Int($0)) kcal" } ?? "—")
+                    LabeledContent("Distance marche/course",
+                                   value: health.walkingDistanceToday.map { String(format: "%.2f km", $0 / 1000) } ?? "—")
                 }
                 Section("Fréquence au repos · 30 jours") {
                     if health.restingHeartRateHistory.isEmpty {
@@ -40,8 +42,14 @@ struct CardioView: View {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text("\(Int(workout.duration / 60)) min")
-                                .font(.subheadline.monospacedDigit())
+                            VStack(alignment: .trailing, spacing: 3) {
+                                Text("\(Int(workout.duration / 60)) min")
+                                    .font(.subheadline.monospacedDigit())
+                                if let hr = health.workoutHeartRates[workout.uuid] {
+                                    Text("FC moy. \(Int(hr.averageBPM)) · max \(Int(hr.maximumBPM))")
+                                        .font(.caption2).foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
                 }
