@@ -131,7 +131,7 @@ final class HealthKitManager: ObservableObject {
     }
 }
 
-private extension HKWorkoutActivityType {
+extension HKWorkoutActivityType {
     var name: String {
         switch self {
         case .walking: return "Marche"
