@@ -1,24 +1,32 @@
-# MY COACH — iOS native foundation
+# MY COACH — application iOS native
 
-This folder starts the native iPhone app track. The existing PWA in `my-coach/` is intentionally preserved.
+Le projet iOS natif est développé séparément de la PWA existante dans `my-coach/`, qui reste préservée.
 
-## Product structure
-- Separate personal spaces for Jérôme and Sandy, plus a shared couple area.
-- Dashboard with daily goals and a rotating motivational message.
-- Health: Apple HealthKit import (permission-based).
-- Sport: Jérôme's four-day strength plan; Sandy's walking goal and two weekly swimming sessions.
-- Cardio: heart rate, resting heart rate, workout heart-rate samples, and recovery where available.
-- Body measurements and weight history with charts.
-- Hydration, steps, recipes, and meal planning.
+## Fonctions présentes dans cette première base native
+- Navigation dédiée : Accueil, Suivi, Sport, Recettes et Profil.
+- Espaces Jérôme et Sandy avec objectifs différents.
+- Tableau de bord sombre avec phrase de motivation quotidienne.
+- Lecture HealthKit : pas du jour, dernière fréquence cardiaque, fréquence au repos et entraînements des 30 derniers jours.
+- Saisie de l'hydratation, pesées et tour de taille.
+- Courbe d'évolution du poids dès qu'au moins deux pesées existent.
+- Historique local des séances sportives.
+- Programme Upper/Lower de Jérôme et objectifs marche/natation de Sandy.
+- Recettes de départ et ajout de recettes personnalisées.
+- Stockage local sur l'iPhone via UserDefaults avec encodage Codable.
 
-## HealthKit scope
-The initial manager requests read access only for steps, heart rate, resting heart rate, active energy, walking/running distance, and workouts. Swimming and strength sessions are represented by HealthKit workouts when the watch/app writes them. Exercise-level sets/reps/load are not guaranteed by Apple Health and must be checked against the watch vendor's export capabilities.
+## Apple Santé / Zepp
+L'application demande uniquement un accès en lecture aux pas, à la fréquence cardiaque, à la fréquence cardiaque au repos, aux calories actives, à la distance marche/course et aux entraînements. Les données visibles dépendent de ce que Zepp écrit effectivement dans Apple Santé et des autorisations accordées sur l'iPhone.
+Les séries, répétitions et charges de musculation ne sont pas garanties dans les données HealthKit.
 
-HealthKit requires:
-- An iOS app target with the HealthKit capability enabled in Xcode.
-- The usage descriptions in Info.plist.
-- A physical iPhone, user permission, and Health app data.
-- Separate authorization by each user on their own iPhone.
+## Limites actuelles — à ne pas confondre avec une version publiée
+- Le stockage est local à chaque appareil. Les deux iPhone ne partagent pas encore leurs données.
+- L'authentification, la synchronisation cloud sécurisée et les invitations de couple restent à construire.
+- Les mensurations complémentaires, les graphiques avancés, les zones cardio, les calories détaillées et le carnet d'exercices avec séries/répétitions/charges restent à développer.
+- Le projet n'a pas encore été compilé et validé sur un iPhone physique ni distribué via TestFlight.
+- L'installation sur iPhone nécessite une compilation iOS signée via Xcode ou une chaîne de build Apple appropriée. Le droit HealthKit doit être activé pour l'identifiant d'application dans les réglages de signature Apple.
 
-## Important current status
-This is source scaffolding, not yet a signed/installable iOS app. No Apple Developer signing, Xcode build, TestFlight distribution, account system, or couple cloud sync has been configured. The existing PWA remains available while the native app is built.
+## Vérification automatique
+Le workflow GitHub Actions `.github/workflows/my-coach-ios.yml` tente une compilation iOS Simulator sur un runner macOS à chaque modification du dossier natif. Cela valide la compilation, pas les autorisations Santé ni le fonctionnement sur une vraie montre.
+
+## Ouvrir le projet
+Ouvrir `MYCoach.xcodeproj` dans Xcode sur un Mac, sélectionner la cible MYCoach, vérifier la capacité HealthKit, configurer la signature Apple puis lancer sur un iPhone.
