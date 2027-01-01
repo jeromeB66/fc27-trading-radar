@@ -19,16 +19,16 @@
 const main=document.querySelector("main");
 const oldNav=document.querySelector(".app-tabs");
 if(oldNav)oldNav.remove();
-const labels={home:"Accueil",sport:"Sport",nutrition:"Nutrition",progress:"Progression",activity:"Activité",couple:"Couple",account:"Compte"};
+const labels={home:"Accueil",sport:"Sport",nutrition:"Nutrition",progress:"Progression",activity:"Activité",couple:"Couple"};
 const menu=document.createElement("section");
 menu.id="homeMenu";menu.className="home-menu";menu.dataset.appTab="home";
 menu.innerHTML='<p class="eyebrow">VOTRE ESPACE</p><h3>Que souhaitez-vous faire ?</h3><div class="home-grid">'+
-'<button type="button" class="home-tile" data-go-tab="sport"><span class="tile-icon">🏋️</span><b>Sport</b><small>Programmes, séances et exercices</small><span class="tile-arrow">›</span></button>'+
-'<button type="button" class="home-tile" data-go-tab="nutrition"><span class="tile-icon">🥗</span><b>Nutrition</b><small>Repas, recettes, compléments et scans</small><span class="tile-arrow">›</span></button>'+
-'<button type="button" class="home-tile" data-go-tab="progress"><span class="tile-icon">📈</span><b>Progression</b><small>Poids, mensurations et évolution</small><span class="tile-arrow">›</span></button>'+
-'<button type="button" class="home-tile" data-go-tab="activity"><span class="tile-icon">🚶</span><b>Activité</b><small>Pas, marche, natation et cardio</small><span class="tile-arrow">›</span></button>'+
-'<button type="button" class="home-tile" data-go-tab="couple"><span class="tile-icon">♡</span><b>Espace couple</b><small>Votre suivi commun</small><span class="tile-arrow">›</span></button>'+
-'<button type="button" class="home-tile" data-go-tab="account"><span class="tile-icon">⚙️</span><b>Compte & réglages</b><small>Profils, synchronisation et données</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="home"><span class="tile-icon">⌂</span><b>Accueil</b><small>Tableau de bord</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="sport"><span class="tile-icon">🏋️</span><b>Sport</b><small>Programmes et séances</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="nutrition"><span class="tile-icon">🥗</span><b>Nutrition</b><small>Repas et macros</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="progress"><span class="tile-icon">📈</span><b>Progression</b><small>Poids et mensurations</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="activity"><span class="tile-icon">🚶</span><b>Activité</b><small>Pas, cardio, eau</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="couple"><span class="tile-icon">♡</span><b>Couple</b><small>Suivi partagé</small><span class="tile-arrow">›</span></button>'+
 '</div>';
 const welcome=main.querySelector(".welcome");
 if(welcome)welcome.insertAdjacentElement("afterend",menu);else main.prepend(menu);
@@ -40,7 +40,7 @@ function category(el){
  const id=el.id||"",t=(el.innerText||el.textContent||"").toLowerCase();
  if(id==="homeMenu"||el.classList.contains("welcome"))return "home";
  if(id==="coupleSpace"||t.includes("notre progression commune"))return "couple";
- if(id==="syncPanel"||t.includes("sécurité des données")||t.includes("compte & synchronisation")||t.includes("connexion et synchronisation"))return "account";
+ if(id==="syncPanel"||t.includes("sécurité des données")||t.includes("compte & synchronisation")||t.includes("connexion et synchronisation"))return "home";
  if(id==="bodySection"||t.includes("suivi corporel")||t.includes("poids & mensurations"))return "progress";
  if(id==="workoutSection"||id==="historySection"||t.includes("programme")||t.includes("dernières séances"))return "sport";
  if(id==="nutritionSection"||id==="recipeSection"||id==="foodDiary"||id==="nutritionTools"||t.includes("journal alimentaire")||t.includes("outils nutrition")||t.includes("ajouter une recette personnelle")||t.includes("recettes & meal prep"))return "nutrition";
