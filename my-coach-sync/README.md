@@ -1,28 +1,44 @@
 # MY COACH — synchronisation chiffrée
 
-Backend indépendant de l'API FC27. Il stocke uniquement une enveloppe chiffrée côté navigateur ; le Worker ne possède pas la phrase de chiffrement et ne peut pas lire les données personnelles.
+Ce backend indépendant synchronise les données des deux profils. Le navigateur chiffre la sauvegarde avec AES-256-GCM avant l'envoi ; le Worker ne reçoit jamais la phrase de chiffrement.
 
-## Architecture
-- Cloudflare Worker + D1 (offre gratuite possible selon les quotas du compte).
-- Authentification par secret Worker `SYNC_TOKEN`.
-- Chiffrement AES-GCM côté iPhone avec une clé dérivée par PBKDF2.
-- Révision optimiste pour éviter d'écraser silencieusement une synchronisation concurrente.
-- Un identifiant de famille commun aux deux téléphones.
+## Déploiement Cloudflare (gratuit dans les limites du forfait)
 
-## Déploiement — à faire dans le compte Cloudflare
-1. Créer une base D1 nommée `my-coach-sync`.
-2. Exécuter le SQL de `migrations/0001_init.sql`.
-3. Remplacer `REPLACE_WITH_YOUR_D1_DATABASE_ID` dans `wrangler.toml` par l'identifiant de la base.
-4. Déployer ce Worker indépendant avec `npx wrangler deploy`.
-5. Ajouter le secret `SYNC_TOKEN` au Worker (secret aléatoire long, jamais dans GitHub).
-6. Vérifier `https://<worker-url>/health`.
+Le dossier doit être déployé comme Worker indépendant. Depuis un ordinateur avec Node.js et Wrangler :
 
-## Configuration sur les iPhone
-Les deux appareils utiliseront la même URL Worker, le même identifiant de famille, le même jeton d'accès et la même phrase de chiffrement. Choisir une phrase longue et unique. Ne pas utiliser un mot de passe déjà employé ailleurs.
+1. Ouvrir un terminal dans le dossier my-coach-sync.
+2. Se connecter : npx wrangler login
+3. Créer la base : npx wrangler d1 create my-coach-sync
+4. Copier le database_id retourné dans wrangler.toml à la place de REMPLACER_PAR_ID_D1.
+5. Créer la table : npx wrangler d1 execute my-coach-sync --remote --file=./migrations/0001_init.sql
+6. Définir le secret : npx wrangler secret put SYNC_TOKEN (utiliser un jeton aléatoire long, au moins 32 caractères).
+7. Déployer : npx wrangler deploy
 
-## Sécurité et limites
-- Le contenu envoyé à D1 est chiffré sur l'appareil en AES-GCM ; le serveur ne reçoit pas la phrase de chiffrement.
-- Le jeton d'accès autorise l'accès à l'API ; toute personne qui le possède peut remplacer ou télécharger l'enveloppe chiffrée, mais ne peut pas la déchiffrer sans la phrase.
-- Perdre la phrase de chiffrement rend les sauvegardes cloud illisibles.
-- Les données restent locales tant que le Worker n'est pas déployé et configuré dans MY COACH. Le Worker expose /health et /sync/{familyId}, limite les sauvegardes à 1,5 Mo et utilise une mise à jour SQL conditionnelle atomique pour gérer les conflits.
-- Ce service n'est pas encore certifié ni audité pour des données médicales ; il s'agit d'un stockage de suivi sportif personnel.
+Après déploiement, vérifier l'adresse /health. Le Worker répond sur /sync/{identifiantFamille}.
+
+## Configuration des deux iPhone
+
+Dans l'onglet Sync de MY COACH, sur chacun des deux iPhone, saisir exactement :
+- la même URL du Worker (https://...workers.dev) ;
+- le même identifiant de famille (6 à 64 caractères : lettres, chiffres, tiret ou underscore) ;
+- le même jeton SYNC_TOKEN ;
+- la même phrase de chiffrement (12 caractères minimum, idéalement une longue phrase unique).
+
+Enregistrer la configuration, puis utiliser « Tester la connexion ». Pour envoyer ou récupérer les données, appuyer sur « Synchroniser maintenant » sur chaque téléphone. La synchronisation est manuelle pour le moment.
+
+## Protections
+
+- HTTPS et authentification Bearer.
+- Chiffrement AES-256-GCM côté navigateur, clé dérivée par PBKDF2-SHA-256 (310 000 itérations).
+- Le serveur stocke uniquement le texte chiffré.
+- La base D1 utilise une mise à jour SQL conditionnelle atomique et une révision pour éviter les écrasements concurrents.
+- Les requêtes sont limitées à 1,5 Mo ; les accès CORS sont limités à l'origine GitHub Pages de MY COACH.
+- Le jeton est conservé localement sur chaque iPhone ; la phrase de chiffrement n'est pas enregistrée.
+
+Conservez le jeton et la phrase de chiffrement en lieu sûr. Sans la phrase, une sauvegarde cloud ne pourra pas être déchiffrée.
+
+## Limites actuelles
+
+Le code du serveur est prêt dans ce dépôt, mais il n'est pas encore déployé dans votre compte Cloudflare : la base D1 et le secret doivent être créés dans votre compte. Tant que ce déploiement n'est pas fait, la synchronisation entre iPhone ne fonctionnera pas.
+
+La PWA ne peut pas lire Apple Santé. L'import HealthKit est réservé au projet iOS natif ; il doit être compilé, signé et testé sur un iPhone. Les données de la Bip Max ne seront disponibles que si Zepp les écrit dans Apple Santé et si les autorisations sont accordées.
