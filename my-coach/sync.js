@@ -142,7 +142,7 @@ function queueNutritionSync(){
   finally{autoSyncBusy=false;}
  },900);
 }
-window.addEventListener("mycoach:nutritionchanged",queueNutritionSync);
+document.addEventListener("mycoach:nutritionchanged",queueNutritionSync);
 document.getElementById("foodForm")?.addEventListener("submit",()=>queueNutritionSync());
 async function init(){
  try{
