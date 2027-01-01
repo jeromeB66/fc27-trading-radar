@@ -9,13 +9,15 @@
   A10000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>";};
   A10000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
   A10000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MYCoach.entitlements; sourceTree = "<group>";};
+  A10000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MYCoachStore.swift; sourceTree = "<group>";};
   A10000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MYCoach.app; sourceTree = BUILT_PRODUCTS_DIR;};
-  A10000000000000000000007 = {isa = PBXGroup; children = (A10000000000000000000001,A10000000000000000000002,A10000000000000000000003,A10000000000000000000004,A10000000000000000000005,); sourceTree = "<group>";};
+  A10000000000000000000007 = {isa = PBXGroup; children = (A10000000000000000000001,A10000000000000000000002,A10000000000000000000003,A10000000000000000000004,A10000000000000000000005,A10000000000000000000017,); sourceTree = "<group>";};
   A10000000000000000000008 = {isa = PBXGroup; children = (A10000000000000000000006,); name = Products; sourceTree = "<group>";};
   A10000000000000000000009 = {isa = PBXBuildFile; fileRef = A10000000000000000000001;};
   A1000000000000000000000A = {isa = PBXBuildFile; fileRef = A10000000000000000000002;};
   A1000000000000000000000B = {isa = PBXBuildFile; fileRef = A10000000000000000000003;};
-  A1000000000000000000000C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000009,A1000000000000000000000A,A1000000000000000000000B,); runOnlyForDeploymentPostprocessing = 0;};
+  A10000000000000000000018 = {isa = PBXBuildFile; fileRef = A10000000000000000000017;};
+  A1000000000000000000000C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000009,A1000000000000000000000A,A1000000000000000000000B,A10000000000000000000018,); runOnlyForDeploymentPostprocessing = 0;};
   A1000000000000000000000D = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
   A1000000000000000000000E = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
   A1000000000000000000000F = {isa = PBXNativeTarget; buildConfigurationList = A10000000000000000000015; buildPhases = (A1000000000000000000000C,A1000000000000000000000D,A1000000000000000000000E,); buildRules = (); dependencies = (); name = MYCoach; productName = MYCoach; productReference = A10000000000000000000006; productType = "com.apple.product-type.application";};
