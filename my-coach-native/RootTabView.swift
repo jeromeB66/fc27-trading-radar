@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import HealthKit
 
 struct RootTabView: View {
     @EnvironmentObject private var health: HealthKitManager
