@@ -34,3 +34,9 @@ Cette PWA ne peut pas lire directement Apple Santé / HealthKit. Les pas, activi
 - Les entrées nutritionnelles sont incluses dans la sauvegarde JSON V2.
 
 Le journal calcule les apports à partir des valeurs nutritionnelles saisies : il ne dispose pas encore d'une base alimentaire automatique ni d'une lecture Apple Santé. Les données restent locales à chaque téléphone jusqu'à la mise en place d'une synchronisation sécurisée.
+
+## V2.2 — Espace couple
+- Tableau de bord commun avec une carte par profil : poids le plus récent, évolution depuis le premier relevé, activités des 7 derniers jours, pas, hydratation, calories et protéines du jour.
+- Contrôle de partage local indépendant pour chaque profil : masquer ou afficher ses indicateurs dans l'espace couple.
+- Les indicateurs sont calculés depuis les journaux existants et ne dupliquent pas les données.
+- Cette vue commune fonctionne sur les données présentes sur un même appareil. Elle ne synchronise pas encore deux iPhone à distance ; aucune donnée personnelle n'est envoyée vers un serveur par cette fonctionnalité.
