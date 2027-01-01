@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSHealthShareUsageDescription</key>
+    <string>MY COACH lit vos pas, votre fréquence cardiaque et vos séances pour suivre votre progression sportive.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>MY COACH pourra enregistrer certaines activités si vous activez cette fonction.</string>
+</dict>
+</plist>
