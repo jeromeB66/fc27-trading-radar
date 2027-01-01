@@ -29,8 +29,10 @@ root.innerHTML=`
  <p class="muted small">Photographie ton repas. L’IA propose les aliments et les portions ; tu vérifies puis retrouves chaque aliment dans Ciqual pour calculer les macros. Les quantités estimées restent modifiables.</p>
  <label class="nt-photo-pick">📷 Prendre une photo de l’assiette<input id="ntPlatePhoto" type="file" accept="image/*" capture="environment"></label>
  <img id="ntPlatePreview" alt="Aperçu de l’assiette" hidden>
- <p id="ntPhotoStatus" class="muted small"></p>
-</div>`;
+ <button type="button" class="primary" id="ntAnalyzePlate" disabled>Analyser mon assiette</button>
+ <p id="ntPhotoStatus" class="muted small" role="status"></p><div id="ntPlateResults"></div>
+</div>
+<div id="nt-ciqual" hidden><p class="muted small">Base officielle ANSES Ciqual 2025. Recherche les aliments génériques, choisis la bonne préparation (cru/cuit), indique les grammes : les macros sont calculées automatiquement.</p><label class="nt-search-label">Rechercher un aliment<input id="ntCiqualSearch" type="search" placeholder="Ex. blanc de poulet, riz basmati…"></label><p id="ntCiqualStatus" class="muted small" role="status"></p><div id="ntCiqualResults"></div><div id="ntCiqualDetail" class="nt-product" hidden></div></div>;
 const diary=document.getElementById("foodDiary");if(diary)diary.after(root);else document.querySelector("main").append(root);
 const tabs=[...root.querySelectorAll("[data-tab]")];tabs.forEach(b=>b.addEventListener("click",()=>{tabs.forEach(x=>x.classList.toggle("active",x===b));["supp","barcode","photo","ciqual"].forEach(k=>q("nt-"+k).hidden=k!==b.dataset.tab)}));
 function renderSupp(){const rows=(person().foodLog||[]).filter(x=>x.isSupplement&&x.date===(q("foodDate")?.value||today()));q("ntSuppList").innerHTML=rows.length?rows.map(x=>'<div class="history-item"><div><b>'+esc(x.name)+'</b><small>'+esc(x.dose||"")+' · '+esc(x.moment||"")+' · '+Number(x.kcal||0).toFixed(0)+' kcal · '+Number(x.protein||0).toFixed(1)+' g prot.</small></div><button type="button" data-nt-remove="'+esc(x.id)+'" aria-label="Supprimer">×</button></div>').join(""):'<p class="empty">Aucune prise enregistrée pour cette date.</p>'}
