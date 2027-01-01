@@ -1,22 +1,20 @@
-# MY COACH — V1
+# MY COACH — V1.1
 
-Application web progressive, interface française, mobile-first et thème sombre.
+PWA mobile-first en français, thème sombre, conçue pour un suivi sportif à deux.
 
-## Fonctionnalités V1
-- Deux profils sélectionnables.
-- Programme Upper A / Lower A / Upper B / Lower B.
-- Saisie de la charge, des répétitions et du ressenti.
-- Historique des séances et suivi du poids.
-- Mise en cache de l'interface pour une ouverture hors ligne après le premier chargement.
+## Fonctions
+- Profils Jérôme et Sandy.
+- Programmes Upper A / Lower A / Upper B / Lower B.
+- Suivi des charges, répétitions, séances et poids.
+- Mensurations datées : taille, hanches, poitrine, bras et cuisses.
+- Six fiches recettes maison orientées meal prep, avec quantités crues, étapes, macros estimées et conservation.
+- Mise en cache de l'interface après premier chargement.
 
-## Limites importantes
-Les données V1 sont conservées dans le stockage local du navigateur (localStorage). Elles ne sont pas encore synchronisées entre deux téléphones et il n'y a pas encore de compte utilisateur ni de base de données distante. Ne pas utiliser cette V1 comme sauvegarde unique de données importantes.
+## Données et limites
+Les données de suivi restent stockées localement dans le navigateur de l'appareil. Les profils sont distincts dans l'interface mais **pas encore synchronisés entre deux téléphones**. Il n'y a pas encore d'authentification ni de base de données partagée. Les recettes et macros sont des estimations, à ajuster selon les marques et pesées réelles.
 
 ## Installation iPhone
-1. Ouvrir l'URL de l'application dans Safari.
-2. Appuyer sur Partager.
-3. Choisir « Sur l'écran d'accueil ».
-4. Valider l'ajout.
+Ouvrir l'URL dans Safari > Partager > Sur l'écran d'accueil.
 
-## Suite prévue
-Ajouter une authentification et une base de données partagée avec règles d'accès afin que chaque partenaire retrouve les données depuis son propre téléphone.
+## Prochaine évolution
+Mettre en place une base de données partagée et des comptes pour retrouver les données sur vos deux appareils.
