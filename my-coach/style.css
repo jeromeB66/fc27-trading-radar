@@ -197,3 +197,5 @@ main.show-home-menu>#homeMenu{display:block!important}
 .fv-activity-head small,.fv-activity p,.fv-activity-head>strong{color:var(--muted)}
 
 .nt-food-suggestions{position:relative;z-index:5;max-height:260px;overflow:auto;margin:5px 0 10px;padding:4px 8px;background:#151c28;border:1px solid var(--line);border-radius:12px}.nt-food-suggestions[hidden]{display:none}.nt-supp-library{display:grid;gap:4px;margin-top:10px}.nt-supp-library .nt-secondary{width:100%;text-align:left;padding:12px;margin:6px 0}.nt-supp-library .nt-food-result{margin:0}
+
+.header-login{border:1px solid var(--accent);background:var(--accent);color:#11170c;font-weight:850;padding:9px 15px;border-radius:999px;font-size:12px;letter-spacing:.2px;cursor:pointer;white-space:nowrap}.header-login:active{transform:scale(.97)}.header-actions{display:flex;align-items:center;gap:8px}.header-login:focus-visible{outline:2px solid var(--text);outline-offset:3px}
