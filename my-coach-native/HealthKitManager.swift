@@ -2,6 +2,11 @@ import Foundation
 import Combine
 import HealthKit
 
+struct WorkoutHeartRateSummary {
+    let averageBPM: Double
+    let maximumBPM: Double
+}
+
 struct CardioPoint: Identifiable {
     let id = UUID()
     let date: Date
@@ -14,6 +19,8 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var authorizationRequested = false
     @Published private(set) var todaySteps: Double?
     @Published private(set) var activeEnergyToday: Double?
+    @Published private(set) var walkingDistanceToday: Double?
+    @Published private(set) var workoutHeartRates: [UUID: WorkoutHeartRateSummary] = [:]
     @Published private(set) var restingHeartRate: Double?
     @Published private(set) var latestHeartRate: Double?
     @Published private(set) var restingHeartRateHistory: [CardioPoint] = []
@@ -55,11 +62,12 @@ final class HealthKitManager: ObservableObject {
         lastError = nil
         async let steps: Void = loadToday(.stepCount, unit: .count()) { todaySteps = $0 }
         async let energy: Void = loadToday(.activeEnergyBurned, unit: .kilocalorie()) { activeEnergyToday = $0 }
+        async let distance: Void = loadToday(.distanceWalkingRunning, unit: .meter()) { walkingDistanceToday = $0 }
         async let resting: Void = loadRestingHeartRate()
         async let heart: Void = loadLatestHeartRate()
         async let history: Void = loadRestingHeartRateHistory()
         async let sessions: Void = loadRecentWorkouts()
-        _ = await (steps, energy, resting, heart, history, sessions)
+        _ = await (steps, energy, distance, resting, heart, history, sessions)
         isRefreshing = false
     }
 
@@ -128,6 +136,34 @@ final class HealthKitManager: ObservableObject {
             }
             store.execute(query)
         }
+        await loadWorkoutHeartRates()
+    }
+
+    private func loadWorkoutHeartRates() async {
+        guard let type = HKQuantityType.quantityType(forIdentifier: .heartRate) else { return }
+        let start = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date())
+        let samples: [HKQuantitySample] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: 20000,
+                                      sortDescriptors: nil) { _, results, _ in
+                continuation.resume(returning: (results as? [HKQuantitySample]) ?? [])
+            }
+            store.execute(query)
+        }
+        let bpmUnit = HKUnit.count().unitDivided(by: .minute())
+        var summaries: [UUID: WorkoutHeartRateSummary] = [:]
+        for workout in workouts {
+            let values = samples.filter {
+                $0.endDate >= workout.startDate && $0.startDate <= workout.endDate
+            }.map { $0.quantity.doubleValue(for: bpmUnit) }
+            if let maximum = values.max(), !values.isEmpty {
+                summaries[workout.uuid] = WorkoutHeartRateSummary(
+                    averageBPM: values.reduce(0, +) / Double(values.count),
+                    maximumBPM: maximum
+                )
+            }
+        }
+        workoutHeartRates = summaries
     }
 }
 
