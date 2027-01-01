@@ -167,3 +167,31 @@ main.show-home-menu>#homeMenu{display:block!important}
 .fv-food-form{margin-top:18px}
 .fv-food-form[hidden]{display:none}
 @media(max-width:380px){.fv-summary{padding:20px 12px 12px}.fv-ring{width:116px}.fv-ring strong{font-size:22px}.fv-meal{grid-template-columns:46px minmax(0,1fr) 46px;gap:9px}.fv-meal-icon{width:42px;height:42px}.fv-add{width:43px;height:43px}}
+
+
+/* MY COACH palette — Foodvisor-inspired nutrition dashboard */
+.fv-summary{background:linear-gradient(145deg,#202b3d 0%,#151c29 100%);color:var(--text);border:1px solid #3b4a61;box-shadow:0 8px 20px #0004}
+.fv-consumed strong,.fv-burned strong{color:var(--accent)}
+.fv-consumed small,.fv-burned small{color:var(--muted)}
+.fv-ring{background:conic-gradient(var(--accent) var(--fv-progress,0%),#354258 0)}
+.fv-ring>div{background:#111722;border:1px solid #3b4a61}
+.fv-ring strong{color:var(--accent)}
+.fv-ring b{color:var(--text)}
+.fv-ring small{color:var(--muted)}
+.fv-macros i{background:#354258}
+.fv-macros i:after{background:var(--accent)}
+.fv-macros b{color:var(--text)}
+.fv-macros small{color:var(--muted)}
+.fv-goals-toggle{color:var(--accent)}
+.fv-summary .food-goals label{color:var(--muted)}
+.fv-summary .food-goals input{background:var(--panel2);color:var(--text);border-color:var(--line)}
+.fv-date>button{background:var(--panel2);color:var(--accent);border:1px solid var(--line)}
+.fv-date>strong{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.fv-meal-icon{background:linear-gradient(145deg,#354258,#202b3d);border:1px solid #53647d;color:var(--accent)}
+.fv-meal-body>b{color:var(--text)}
+.fv-meal-body>small{color:var(--muted)}
+.fv-add{background:var(--accent);color:#182012;box-shadow:0 4px 12px #0003}
+.fv-food-row small{color:var(--muted)}
+.fv-food-row button{color:var(--muted)}
+.fv-activity{background:linear-gradient(145deg,#202b3d,#151c29);color:var(--text);border:1px solid #3b4a61}
+.fv-activity-head small,.fv-activity p,.fv-activity-head>strong{color:var(--muted)}
