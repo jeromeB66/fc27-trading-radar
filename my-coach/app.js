@@ -1,0 +1,19 @@
+const PROGRAMS=[
+{name:"Upper A",focus:"Haut du corps • poussée / tirage",exercises:["Chest press","Tirage vertical","Développé incliné Smith","Rowing poulie assis","Élévations latérales","Curl biceps","Extension triceps corde"]},
+{name:"Lower A",focus:"Bas du corps • jambes",exercises:["Presse à cuisses","Leg curl assis","Leg extension","Hip thrust","Mollets","Crunch poulie"]},
+{name:"Upper B",focus:"Haut du corps • volume",exercises:["Développé incliné machine","Tirage vertical prise neutre","Chest press convergente","Rowing poitrine appuyée","Oiseau machine","Élévations latérales","Curl biceps","Extension triceps au-dessus de la tête"]},
+{name:"Lower B",focus:"Bas du corps • chaîne postérieure",exercises:["Hack squat ou presse","Leg curl couché","Fentes Smith","Hip thrust","Leg extension","Mollets","Gainage"]}
+];
+const KEY="my_coach_v1";
+let data=JSON.parse(localStorage.getItem(KEY)||"null")||{profiles:[{name:"Profil 1",sessions:[],weights:[]},{name:"Profil 2",sessions:[],weights:[]}],active:0};
+const $=id=>document.getElementById(id);
+const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
+const profile=()=>data.profiles[data.active];
+function render(){const p=profile();$("profileTitle").textContent=p.name;$("sessionCount").textContent=p.sessions.length;$("weightValue").textContent=p.weights.length?p.weights[p.weights.length-1].weight.toFixed(1)+" kg":"—";const now=new Date();const week=p.sessions.filter(s=>{const d=new Date(s.date);return (now-d)<7*86400000}).length;$("streakValue").textContent=week;$("workouts").innerHTML=PROGRAMS.map((w,i)=>`<button class="workout" data-program="${i}"><span class="num">SÉANCE 0${i+1}</span><b>${w.name}</b><small>${w.focus}</small></button>`).join("");$("history").innerHTML=p.sessions.length?[...p.sessions].reverse().slice(0,5).map(s=>`<div class="history-item"><div><b>${s.name}</b><small>${new Date(s.date).toLocaleDateString("fr-FR")} • ${s.exercises.length} exercices</small></div><span>✓</span></div>`).join(""):'<div class="empty">Aucune séance enregistrée pour le moment.</div>';$("weightHistory").innerHTML=p.weights.length?[...p.weights].reverse().slice(0,3).map(w=>`<div class="history-item"><span>${new Date(w.date).toLocaleDateString("fr-FR")}</span><b>${w.weight.toFixed(1)} kg</b></div>`).join(""):"";}
+$("profileSelect").addEventListener("change",e=>{data.active=Number(e.target.value);save();render()});
+$("workouts").addEventListener("click",e=>{const b=e.target.closest("[data-program]");if(!b)return;const w=PROGRAMS[Number(b.dataset.program)];$("sessionTitle").textContent=w.name;$("exerciseFields").innerHTML=w.exercises.map((name,i)=>`<div class="exercise"><strong>${name}</strong><div class="inputs"><div><label for="kg${i}">Charge (kg)</label><input id="kg${i}" type="number" min="0" step=".5" placeholder="—"></div><div><label for="reps${i}">Répétitions</label><input id="reps${i}" type="number" min="0" step="1" placeholder="—"></div></div></div>`).join("");$("sessionNotes").value="";$("sessionDialog").dataset.program=b.dataset.program;$("sessionDialog").showModal()});
+$("closeDialog").addEventListener("click",()=>$("sessionDialog").close());
+$("sessionForm").addEventListener("submit",e=>{e.preventDefault();const w=PROGRAMS[Number($("sessionDialog").dataset.program)];const exercises=w.exercises.map((name,i)=>({name,kg:Number($("kg"+i).value)||null,reps:Number($("reps"+i).value)||null}));profile().sessions.push({name:w.name,date:new Date().toISOString(),exercises,notes:$("sessionNotes").value});save();$("sessionDialog").close();render()});
+$("weightForm").addEventListener("submit",e=>{e.preventDefault();const weight=Number($("weightInput").value);if(!weight)return;profile().weights.push({weight,date:new Date().toISOString()});$("weightInput").value="";save();render()});
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+render();
