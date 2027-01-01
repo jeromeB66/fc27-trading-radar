@@ -130,6 +130,20 @@ async function syncData(){
  window.dispatchEvent(new Event("mycoach:cloudsynced"));
  status(coupleId?"Synchronisation terminée : vos données privées sont sauvegardées et les catégories autorisées sont partagées.":"Sauvegarde personnelle terminée. Crée ou rejoins l’espace couple pour partager les données.");
 }
+let autoSyncTimer=null,autoSyncBusy=false;
+function queueNutritionSync(){
+ if(!user)return;
+ clearTimeout(autoSyncTimer);
+ autoSyncTimer=setTimeout(async()=>{
+  if(autoSyncBusy||!user)return;
+  autoSyncBusy=true;
+  try{status("Sauvegarde automatique de la nutrition…");await syncData();}
+  catch(err){status("Sauvegarde automatique impossible : "+err.message,true);}
+  finally{autoSyncBusy=false;}
+ },900);
+}
+window.addEventListener("mycoach:nutritionchanged",queueNutritionSync);
+document.getElementById("foodForm")?.addEventListener("submit",()=>queueNutritionSync());
 async function init(){
  try{
   const mod=await import("https://esm.sh/@supabase/supabase-js@2");
