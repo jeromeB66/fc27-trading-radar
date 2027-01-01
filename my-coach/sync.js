@@ -10,7 +10,7 @@ const CATEGORIES=[
 ];
 const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch{return fallback}};
-const status=(message,error=false)=>{const el=$("cloudStatus");if(el){el.textContent=message;el.classList.toggle("error",error)}};
+const status=(message,error=false)=>{["cloudStatus","cloudAuthStatus"].forEach(id=>{const el=$(id);if(el){el.textContent=message;el.classList.toggle("error",error)}})};
 const root=document.createElement("section");root.id="syncPanel";root.className="panel v2 cloud-panel";
 root.innerHTML=`
 <p class="eyebrow">MY COACH • COMPTE & SYNCHRONISATION</p>
@@ -24,7 +24,7 @@ root.innerHTML=`
   <label>Mot de passe<input id="cloudPassword" type="password" minlength="8" autocomplete="current-password" required placeholder="8 caractères minimum"></label>
   <div class="sync-actions"><button type="button" id="cloudSignup" class="primary">Créer mon compte</button><button type="submit" id="cloudLogin">Me connecter</button></div>
  </form>
- <p class="muted small">À la création, un e-mail de confirmation peut être demandé. Utilisez chacun votre propre adresse et votre propre mot de passe.</p>
+ <p id="cloudAuthStatus" class="muted small" role="status">Connectez-vous ou créez votre compte MY COACH.</p><p class="muted small">À la création, un e-mail de confirmation peut être demandé. Utilisez chacun votre propre adresse et votre propre mot de passe.</p>
 </div>
 <div id="cloudAccount" hidden>
  <div class="cloud-account"><span class="cloud-dot"></span><div><b id="cloudEmailLabel"></b><small id="cloudProfileLabel"></small></div><button id="cloudLogout" type="button">Déconnexion</button></div>
