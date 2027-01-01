@@ -224,3 +224,10 @@ main.show-home-menu>#homeMenu{display:block!important}
   outline:2px solid #b7f36b;
   outline-offset:1px;
 }
+
+/* Suggestions Ciqual — cartes claires, contraste fort sur mobile */
+#ntFoodSuggestions.nt-food-suggestions{background:#e8eef5!important;border:2px solid #b7f36b!important;box-shadow:0 10px 28px rgba(0,0,0,.45)!important;padding:8px!important}
+#ntFoodSuggestions .nt-food-result{display:block!important;width:100%!important;min-height:58px!important;background:#fff!important;color:#172235!important;border:1px solid #9aabc0!important;border-left:5px solid #8acb42!important;border-radius:12px!important;padding:12px 14px!important;margin:7px 0!important;text-align:left!important;opacity:1!important;box-shadow:0 2px 6px rgba(20,35,55,.12)!important}
+#ntFoodSuggestions .nt-food-result b{display:block!important;color:#172235!important;font-size:15px!important;font-weight:850!important;line-height:1.3!important}
+#ntFoodSuggestions .nt-food-result small{display:block!important;color:#42536a!important;font-size:12px!important;margin-top:5px!important}
+#ntFoodSuggestions>p{color:#24344a!important;font-weight:700!important;padding:8px!important}
