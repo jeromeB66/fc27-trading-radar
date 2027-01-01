@@ -34,3 +34,9 @@ Le workflow `.github/workflows/my-coach-ios.yml` compile la cible MYCoach sur un
 
 ## Ouvrir le projet
 Ouvrir `MYCoach.xcodeproj` dans Xcode sur un Mac, sélectionner la cible MYCoach, vérifier la capacité HealthKit, configurer la signature Apple puis lancer sur un iPhone.
+
+
+## HealthKit — cardio enrichi
+- Distance marche/course cumulée du jour.
+- Fréquence cardiaque moyenne et maximale calculée à partir des échantillons Santé pendant chaque entraînement importé (30 derniers jours), lorsque des échantillons sont disponibles.
+- Ces valeurs dépendent de la qualité et de la granularité des données écrites dans Apple Santé par la montre et Zepp ; elles ne sont pas garanties pour toutes les séances.
