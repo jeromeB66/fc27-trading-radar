@@ -1,0 +1,97 @@
+import Foundation
+import HealthKit
+
+@MainActor
+final class HealthKitManager: ObservableObject {
+    @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
+    @Published private(set) var authorizationRequested = false
+    @Published private(set) var todaySteps: Double?
+    @Published private(set) var restingHeartRate: Double?
+    @Published private(set) var latestHeartRate: Double?
+    @Published private(set) var workouts: [HKWorkout] = []
+    @Published var lastError: String?
+
+    private let store = HKHealthStore()
+
+    private var readTypes: Set<HKObjectType> {
+        var types: Set<HKObjectType> = []
+        let identifiers: [HKQuantityTypeIdentifier] = [
+            .stepCount, .heartRate, .restingHeartRate,
+            .activeEnergyBurned, .distanceWalkingRunning
+        ]
+        identifiers.compactMap { HKObjectType.quantityType(forIdentifier: $0) }
+            .forEach { types.insert($0) }
+        types.insert(HKObjectType.workoutType())
+        return types
+    }
+
+    func requestReadAccess() async {
+        guard isAvailable else {
+            lastError = "Apple Santé n'est pas disponible sur cet appareil."
+            return
+        }
+        do {
+            try await store.requestAuthorization(toShare: [], read: readTypes)
+            authorizationRequested = true
+            await refreshToday()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func refreshToday() async {
+        async let steps: Void = loadTodaySteps()
+        async let resting: Void = loadRestingHeartRate()
+        async let heart: Void = loadLatestHeartRate()
+        async let sessions: Void = loadRecentWorkouts()
+        _ = await (steps, resting, heart, sessions)
+    }
+
+    private func loadTodaySteps() async {
+        guard let type = HKQuantityType.quantityType(forIdentifier: .stepCount) else { return }
+        let start = Calendar.current.startOfDay(for: Date())
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date())
+        let value: Double? = await withCheckedContinuation { continuation in
+            let query = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: predicate,
+                                          options: .cumulativeSum) { _, result, _ in
+                let count = result?.sumQuantity()?.doubleValue(for: .count())
+                continuation.resume(returning: count)
+            }
+            store.execute(query)
+        }
+        todaySteps = value
+    }
+
+    private func loadRestingHeartRate() async {
+        restingHeartRate = await latestQuantity(.restingHeartRate, unit: HKUnit.count().unitDivided(by: .minute()))
+    }
+
+    private func loadLatestHeartRate() async {
+        latestHeartRate = await latestQuantity(.heartRate, unit: HKUnit.count().unitDivided(by: .minute()))
+    }
+
+    private func latestQuantity(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit) async -> Double? {
+        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return nil }
+        return await withCheckedContinuation { continuation in
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+            let query = HKSampleQuery(sampleType: type, predicate: nil, limit: 1,
+                                      sortDescriptors: [sort]) { _, samples, _ in
+                let sample = samples?.first as? HKQuantitySample
+                continuation.resume(returning: sample?.quantity.doubleValue(for: unit))
+            }
+            store.execute(query)
+        }
+    }
+
+    private func loadRecentWorkouts() async {
+        let predicate = HKQuery.predicateForSamples(withStart: Calendar.current.date(byAdding: .day, value: -30, to: Date()), end: Date())
+        let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+        workouts = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate,
+                                      limit: 30, sortDescriptors: [sort]) { _, samples, _ in
+                continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
+            }
+            store.execute(query)
+        }
+    }
+}
