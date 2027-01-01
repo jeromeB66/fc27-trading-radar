@@ -1,0 +1,46 @@
+(()=>{"use strict";
+const KEY="my_coach_v2",q=id=>document.getElementById(id),today=()=>new Date().toLocaleDateString("en-CA"),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch{return {}}};
+const save=s=>localStorage.setItem(KEY,JSON.stringify(s));
+const state=read();state.p=state.p||[{},{}];while(state.p.length<2)state.p.push({});
+const profile=()=>Number(q("profileSelect")?.value||0),person=()=>{const s=read();s.p=s.p||[{},{}];return s.p[profile()]||(s.p[profile()]={})};
+const root=document.createElement("section");root.id="nutritionTools";root.className="panel v2";
+root.innerHTML=`
+<p class="eyebrow">OUTILS NUTRITION</p><h3>Compléments & scan produits</h3>
+<div class="nt-tabs"><button type="button" class="nt-tab active" data-tab="supp">Compléments</button><button type="button" class="nt-tab" data-tab="barcode">Code-barres</button><button type="button" class="nt-tab" data-tab="photo">Photo repas</button></div>
+<div id="nt-supp">
+ <p class="muted small">Enregistre les prises de compléments. Les calories et protéines éventuelles seront ajoutées au journal quotidien.</p>
+ <form id="ntSuppForm" class="v2-form">
+  <label>Complément<input id="ntSuppName" required maxlength="80" placeholder="Ex. créatine, whey, vitamine D…"></label>
+  <div class="v2-columns"><label>Dosage / quantité<input id="ntSuppDose" maxlength="40" placeholder="Ex. 3 g, 1 gélule"></label><label>Moment<select id="ntSuppMoment"><option>Matin</option><option>Avant entraînement</option><option>Après entraînement</option><option>Soir</option></select></label></div>
+  <div class="v2-columns"><label>Calories pour la prise<input id="ntSuppKcal" type="number" min="0" max="1000" step=".1" value="0"></label><label>Protéines (g)<input id="ntSuppProtein" type="number" min="0" max="100" step=".1" value="0"></label></div>
+  <div class="v2-columns"><label>Glucides (g)<input id="ntSuppCarbs" type="number" min="0" max="100" step=".1" value="0"></label><label>Lipides (g)<input id="ntSuppFat" type="number" min="0" max="100" step=".1" value="0"></label></div>
+  <button class="primary" type="submit">Enregistrer la prise</button>
+ </form><div id="ntSuppList" class="history"></div>
+</div>
+<div id="nt-barcode" hidden>
+ <p class="muted small">Scanne le code-barres avec l’appareil photo ou saisis-le. Les données proviennent d’Open Food Facts ; vérifie l’étiquette si la fiche est incomplète.</p>
+ <div class="nt-scan-actions"><button type="button" class="primary" id="ntStartScan">Ouvrir le scanner</button><input id="ntBarcode" inputmode="numeric" placeholder="Code-barres (EAN)" aria-label="Code-barres"></div>
+ <div id="ntReader" hidden></div><p id="ntBarcodeStatus" class="muted small" role="status"></p>
+ <button type="button" id="ntLookup" class="nt-secondary">Rechercher le produit</button>
+ <div id="ntProduct" hidden class="nt-product"></div>
+</div>
+<div id="nt-photo" hidden>
+ <p class="muted small">Prends une photo de ton assiette. L’identification automatique des aliments et le calcul des macros par IA nécessitent un service d’analyse sécurisé qui n’est pas encore connecté à MY COACH. En attendant, tu peux prendre la photo comme aide-mémoire, puis saisir les aliments dans le journal.</p>
+ <label class="nt-photo-pick">📷 Prendre une photo de l’assiette<input id="ntPlatePhoto" type="file" accept="image/*" capture="environment"></label>
+ <img id="ntPlatePreview" alt="Aperçu de l’assiette" hidden>
+ <p id="ntPhotoStatus" class="muted small"></p>
+</div>`;
+const diary=document.getElementById("foodDiary");if(diary)diary.after(root);else document.querySelector("main").append(root);
+const tabs=[...root.querySelectorAll("[data-tab]")];tabs.forEach(b=>b.addEventListener("click",()=>{tabs.forEach(x=>x.classList.toggle("active",x===b));["supp","barcode","photo"].forEach(k=>q("nt-"+k).hidden=k!==b.dataset.tab)}));
+function renderSupp(){const rows=(person().foodLog||[]).filter(x=>x.isSupplement&&x.date===(q("foodDate")?.value||today()));q("ntSuppList").innerHTML=rows.length?rows.map(x=>'<div class="history-item"><div><b>'+esc(x.name)+'</b><small>'+esc(x.dose||"")+' · '+esc(x.moment||"")+' · '+Number(x.kcal||0).toFixed(0)+' kcal · '+Number(x.protein||0).toFixed(1)+' g prot.</small></div><button type="button" data-nt-remove="'+esc(x.id)+'" aria-label="Supprimer">×</button></div>').join(""):'<p class="empty">Aucune prise enregistrée pour cette date.</p>'}
+q("ntSuppForm").addEventListener("submit",e=>{e.preventDefault();const p=person();p.foodLog=p.foodLog||[];const kcal=Number(q("ntSuppKcal").value)||0,protein=Number(q("ntSuppProtein").value)||0,carbs=Number(q("ntSuppCarbs").value)||0,fat=Number(q("ntSuppFat").value)||0;p.foodLog.push({id:"supp-"+Date.now(),date:q("foodDate")?.value||today(),meal:"Collation",name:q("ntSuppName").value.trim(),grams:1,state:"complément",kcal,protein,carbs,fat,isSupplement:true,dose:q("ntSuppDose").value.trim(),moment:q("ntSuppMoment").value});const s=read();s.p=s.p||[{},{}];s.p[profile()]=p;save(s);e.target.reset();["ntSuppKcal","ntSuppProtein","ntSuppCarbs","ntSuppFat"].forEach(id=>q(id).value=0);renderSupp();document.dispatchEvent(new Event("mycoach:nutritionchanged"));});
+q("ntSuppList").addEventListener("click",e=>{const b=e.target.closest("[data-nt-remove]");if(!b)return;const p=person();p.foodLog=(p.foodLog||[]).filter(x=>String(x.id)!==b.dataset.ntRemove);const s=read();s.p[profile()]=p;save(s);renderSupp();document.dispatchEvent(new Event("mycoach:nutritionchanged"))});
+q("foodDate")?.addEventListener("change",renderSupp);q("profileSelect")?.addEventListener("change",()=>setTimeout(renderSupp,0));
+let scanner=null;
+async function lookup(code){code=String(code||"").replace(/\D/g,"");if(code.length<8){q("ntBarcodeStatus").textContent="Saisis un code-barres valide.";return}q("ntBarcodeStatus").textContent="Recherche du produit…";q("ntProduct").hidden=true;try{const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+".json?fields=product_name,brands,nutriments,quantity");if(!r.ok)throw Error("Service indisponible");const d=await r.json();if(d.status!==1||!d.product)throw Error("Produit introuvable dans Open Food Facts.");const p=d.product,n=p.nutriments||{},kcal=Number(n["energy-kcal_100g"]??(Number(n["energy-kj_100g"]||0)/4.184))||0,prot=Number(n.proteins_100g)||0,carb=Number(n.carbohydrates_100g)||0,fat=Number(n.fat_100g)||0;const name=[p.product_name,p.brands].filter(Boolean).join(" · ");q("ntProduct").innerHTML='<b>'+esc(name||"Produit sans nom")+'</b><small>'+esc(p.quantity||"")+' · valeurs pour 100 g</small><p>'+Math.round(kcal)+' kcal · '+prot.toFixed(1)+' g protéines · '+carb.toFixed(1)+' g glucides · '+fat.toFixed(1)+' g lipides</p><label>Quantité consommée (g)<input id="ntProductGrams" type="number" min="1" max="3000" value="100"></label><button type="button" class="primary" id="ntAddProduct">Ajouter au journal</button>';q("ntProduct").hidden=false;q("ntBarcodeStatus").textContent="Produit trouvé. Vérifie les valeurs et indique la quantité.";q("ntAddProduct").onclick=()=>{const grams=Number(q("ntProductGrams").value);if(!grams)return;const f=grams/100,form=document.getElementById("foodForm");q("foodName").value=name||"Produit scanné";q("foodGrams").value=grams;q("foodState").value="portion";q("foodKcal").value=kcal.toFixed(1);q("foodProtein").value=prot.toFixed(1);q("foodCarbs").value=carb.toFixed(1);q("foodFat").value=fat.toFixed(1);if(form){form.requestSubmit();q("ntBarcodeStatus").textContent="Produit ajouté au journal.";q("ntProduct").hidden=true;}};}catch(err){q("ntBarcodeStatus").textContent=err.message}}
+q("ntLookup").addEventListener("click",()=>lookup(q("ntBarcode").value));
+q("ntStartScan").addEventListener("click",async()=>{if(scanner){try{await scanner.stop()}catch{}scanner=null;q("ntReader").hidden=true;q("ntStartScan").textContent="Ouvrir le scanner";return}try{if(!window.Html5Qrcode){await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";s.onload=resolve;s.onerror=()=>reject(Error("Impossible de charger le scanner."));document.head.append(s)})}q("ntReader").hidden=false;q("ntStartScan").textContent="Fermer le scanner";scanner=new Html5Qrcode("ntReader");await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:130},formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E]},async decoded=>{q("ntBarcode").value=decoded;try{await scanner.stop()}catch{}scanner=null;q("ntReader").hidden=true;q("ntStartScan").textContent="Ouvrir le scanner";lookup(decoded)},()=>{});}catch(err){q("ntBarcodeStatus").textContent="Caméra indisponible : "+err.message+" Tu peux saisir le code manuellement.";q("ntReader").hidden=true;scanner=null;q("ntStartScan").textContent="Ouvrir le scanner"}});
+q("ntPlatePhoto").addEventListener("change",()=>{const f=q("ntPlatePhoto").files?.[0];if(!f)return;const img=q("ntPlatePreview");img.src=URL.createObjectURL(f);img.hidden=false;q("ntPhotoStatus").textContent="Photo prise. L’analyse automatique par IA n’est pas encore activée ; aucune macro ne sera inventée."});
+renderSupp();
+})();
