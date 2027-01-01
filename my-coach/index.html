@@ -11,7 +11,44 @@
 <section class="panel" id="recipeSection"><div class="section-head"><div><p class="eyebrow">CUISINE MAISON</p><h3>Recettes & Meal Prep</h3></div><span class="tag">6 RECETTES</span></div><p class="muted small">Des plats simples à préparer à l'avance, avec portions ajustables pour chacun.</p><div id="recipes" class="recipe-list"></div><div id="recipeInlineDetails" class="inline-recipe" hidden></div></section>
 <section class="panel" id="historySection"><div class="section-head"><div><p class="eyebrow">HISTORIQUE</p><h3 id="historyTitle">Dernières séances</h3></div></div><div id="history" class="history empty">Aucune séance enregistrée pour le moment.</div></section>
 <p class="footnote">V2.5 — Objectifs personnalisés, comptes personnels, sauvegarde sécurisée et partage sélectif entre les deux iPhone.</p></main>
-<nav class="bottom"><a class="active" href="#dailyCoach">Accueil</a><a href="#workoutSection">Sport</a><a href="#bodySection">Suivi</a><a href="#activityPanel">Cardio</a><a href="#recipeSection">Recettes</a></nav>
+<nav class="bottom app-tabs" aria-label="Navigation principale"><button class="active" type="button" data-tab="home"><span>⌂</span>Accueil</button><button type="button" data-tab="sport"><span>🏋</span>Sport</button><button type="button" data-tab="nutrition"><span>🥗</span>Nutrition</button><button type="button" data-tab="progress"><span>↗</span>Progression</button><button type="button" data-tab="activity"><span>🚶</span>Activité</button><button type="button" data-tab="couple"><span>♡</span>Couple</button><button type="button" data-tab="account"><span>⚙</span>Compte</button></nav>
 <dialog id="sessionDialog"><form method="dialog" id="sessionForm"><div class="section-head"><div><p class="eyebrow">SÉANCE DU JOUR</p><h3 id="sessionTitle">Entraînement</h3></div><button type="button" class="close" id="closeDialog">×</button></div><div id="exerciseFields"></div><label class="field-label" for="sessionNotes">Ressenti / notes</label><textarea id="sessionNotes" rows="3" placeholder="Énergie, difficulté, sensations…"></textarea><button class="primary save" type="submit">Enregistrer la séance</button></form></dialog>
 <dialog id="recipeDialog"><div class="section-head"><div><p class="eyebrow">FICHE RECETTE</p><h3 id="recipeTitle"></h3></div><button type="button" class="close" id="closeRecipe">×</button></div><div id="recipeDetails"></div></dialog>
-<script src="./app.js"></script><script src="./enhancements.js"></script><script src="./nutrition.js"></script><script src="./couple.js"></script><script src="./sync.js"></script><script src="./coach-plus.js"></script><script src="./nutrition-tools.js"></script><script>document.getElementById("refreshApp").addEventListener("click",async function(){const b=this;b.disabled=true;b.innerHTML="↻ <span>Actualisation…</span>";try{if("serviceWorker"in navigator){const reg=await navigator.serviceWorker.getRegistration("./");if(reg){await reg.update();let worker=reg.installing;if(worker){await new Promise(resolve=>{if(worker.state==="installed"||worker.state==="activated"||worker.state==="redundant")return resolve();worker.addEventListener("statechange",()=>{if(worker.state==="installed"||worker.state==="activated"||worker.state==="redundant")resolve();});});}if(reg.waiting){const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));reg.waiting.postMessage({type:"SKIP_WAITING"});await Promise.race([changed,new Promise(resolve=>setTimeout(resolve,2500))]);}}}}catch(e){}window.location.reload();});</script></body></html>
+<script src="./app.js"></script><script src="./enhancements.js"></script><script src="./nutrition.js"></script><script src="./couple.js"></script><script src="./sync.js"></script><script src="./coach-plus.js"></script><script src="./nutrition-tools.js"></script><script>document.getElementById("refreshApp").addEventListener("click",async function(){const b=this;b.disabled=true;b.innerHTML="↻ <span>Actualisation…</span>";try{if("serviceWorker"in navigator){const reg=await navigator.serviceWorker.getRegistration("./");if(reg){await reg.update();let worker=reg.installing;if(worker){await new Promise(resolve=>{if(worker.state==="installed"||worker.state==="activated"||worker.state==="redundant")return resolve();worker.addEventListener("statechange",()=>{if(worker.state==="installed"||worker.state==="activated"||worker.state==="redundant")resolve();});});}if(reg.waiting){const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));reg.waiting.postMessage({type:"SKIP_WAITING"});await Promise.race([changed,new Promise(resolve=>setTimeout(resolve,2500))]);}}}}catch(e){}window.location.reload();});</script><script>
+(()=>{"use strict";
+const nav=document.querySelector(".app-tabs");
+if(!nav)return;
+const labels={home:"Accueil",sport:"Sport",nutrition:"Nutrition",progress:"Progression",activity:"Activité",couple:"Couple",account:"Compte"};
+function category(el){
+ const id=el.id||"",t=(el.innerText||el.textContent||"").toLowerCase();
+ if(id==="coupleSpace")return "couple";
+ if(id==="syncPanel"||t.includes("sécurité des données")||t.includes("compte & synchronisation"))return "account";
+ if(id==="bodySection"||t.includes("suivi corporel")||t.includes("poids & mensurations"))return "progress";
+ if(id==="workoutSection"||id==="historySection"||t.includes("programme")||t.includes("dernières séances"))return "sport";
+ if(id==="nutritionSection"||id==="recipeSection"||id==="foodDiary"||id==="nutritionTools"||t.includes("journal alimentaire")||t.includes("outils nutrition")||t.includes("ajouter une recette personnelle")||t.includes("recettes & meal prep"))return "nutrition";
+ if(t.includes("cardio & activités")||t.includes("ajouter une activité"))return "activity";
+ if(el.classList.contains("coach-week")||t.includes("objectifs de la semaine")||t.includes("ma semaine"))return "home";
+ if(t.includes("aujourd’hui")||t.includes("aujourd'hui"))return "home";
+ return "home";
+}
+const main=document.querySelector("main");
+main.querySelectorAll(":scope > section").forEach(el=>{el.dataset.appTab=category(el);});
+main.querySelectorAll(":scope > .footnote").forEach(el=>el.dataset.appTab="home");
+function activate(key){
+ if(!labels[key])key="home";
+ main.querySelectorAll(":scope > [data-app-tab]").forEach(el=>{
+  const show=el.dataset.appTab===key;
+  el.classList.toggle("tab-hidden",!show);
+  el.setAttribute("aria-hidden",String(!show));
+ });
+ nav.querySelectorAll("[data-tab]").forEach(b=>{
+  const on=b.dataset.tab===key;
+  b.classList.toggle("active",on);
+  b.setAttribute("aria-current",on?"page":"false");
+ });
+ window.scrollTo({top:0,behavior:"instant"});
+}
+nav.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)activate(b.dataset.tab)});
+activate("home");
+})();
+</script></body></html>
