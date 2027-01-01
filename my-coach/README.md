@@ -23,3 +23,14 @@ Ouvrir dans Safari : https://jeromeB66.github.io/fc27-trading-radar/my-coach/ pu
 Les données restent dans le stockage local du navigateur. Les deux profils sont séparés dans l'interface, mais il n'y a pas de synchronisation automatique entre iPhone. Pour transférer les données, exporter une sauvegarde sur un appareil puis importer le fichier sur l'autre. Garder une sauvegarde régulière.
 
 Cette PWA ne peut pas lire directement Apple Santé / HealthKit. Les pas, activités et fréquences cardiaques peuvent être saisis manuellement. La connexion automatique à Apple Santé nécessite une application native iOS et des autorisations HealthKit. Les macros, portions et poids cuits affichés sont des estimations.
+
+
+## V2.1 — Journal nutritionnel
+- Journal alimentaire quotidien séparé pour Jérôme et Sandy.
+- Saisie par repas : petit-déjeuner, déjeuner, collation et dîner.
+- Calcul des calories, protéines, glucides et lipides selon la quantité saisie et les valeurs pour 100 g.
+- Distinction explicite entre poids cru, poids cuit et portion/unité.
+- Objectifs calories et protéines réglables par profil, avec progression quotidienne et historique par date.
+- Les entrées nutritionnelles sont incluses dans la sauvegarde JSON V2.
+
+Le journal calcule les apports à partir des valeurs nutritionnelles saisies : il ne dispose pas encore d'une base alimentaire automatique ni d'une lecture Apple Santé. Les données restent locales à chaque téléphone jusqu'à la mise en place d'une synchronisation sécurisée.
