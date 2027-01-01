@@ -56,6 +56,8 @@ main.querySelectorAll(":scope > *").forEach(el=>{
 });
 function activate(key){
  if(!labels[key])key="home";
+ main.classList.toggle("show-home-menu",key==="home");
+ main.dataset.currentTab=key;
  main.querySelectorAll(":scope > *").forEach(el=>{
   if(el===pageHead)return;
   const show=key==="home" ? el.id==="homeMenu" : el.dataset.appTab===key;
