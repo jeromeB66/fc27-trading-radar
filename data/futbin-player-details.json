@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-31T16:42:41.385Z",
-  "creditsUsed": 174,
+  "capturedAt": "2027-01-01T17:13:51.926Z",
+  "creditsUsed": 175,
   "source": "Anakin Wire · FUTBIN FC27",
   "playersById": {
     "1": {
@@ -12220,6 +12220,88 @@
         }
       ],
       "source_url": "https://www.futbin.com/27/player/23023/yann-aurel-bisseck"
+    },
+    "23057": {
+      "blocked_by_site": false,
+      "game_year": "27",
+      "player_id": "23057",
+      "player_slug": "martin-odegaard",
+      "player_name": "Martin Ødegaard",
+      "rating": 87,
+      "futbin_rating": 87.1,
+      "card_version": "Team of the Week",
+      "primary_position": "CM",
+      "secondary_positions": [
+        "CAM",
+        "CAM",
+        "CAM",
+        "CM",
+        "CAM",
+        "LW",
+        "LM",
+        "CM",
+        "CAM",
+        "LW",
+        "LM",
+        "LM"
+      ],
+      "nation": "Norway",
+      "league": "Premier League",
+      "club": "Arsenal",
+      "player_stats": {
+        "Promo Program": "Team of the Week",
+        "Pace": 76,
+        "Acceleration": 78,
+        "Sprint Speed": 75,
+        "Shooting": 80,
+        "Att. Position": 80,
+        "Finishing": 79,
+        "Shot Power": 84,
+        "Long Shots": 82,
+        "Volleys": 81,
+        "Penalties": 70,
+        "Passing": 89,
+        "Vision": 90,
+        "Crossing": 86,
+        "FK Acc.": 83,
+        "Short Pass": 91,
+        "Long Pass": 89,
+        "Curve": 86,
+        "Dribbling": 88,
+        "Agility": 85,
+        "Balance": 85,
+        "Reactions": 88,
+        "Ball Control": 89,
+        "Composure": 87,
+        "Defending": 67,
+        "Interceptions": 70,
+        "Heading Acc.": 56,
+        "Def. Aware": 69,
+        "Stand Tackle": 70,
+        "Slide Tackle": 58,
+        "Physical": 68,
+        "Jumping": 68,
+        "Stamina": 82,
+        "Strength": 60,
+        "Aggression": 69
+      },
+      "platform_prices": [
+        {
+          "platform": "playstation",
+          "lowest_bin": 16500,
+          "price_tiers": "16500,17000,17000,17000,17000",
+          "price_range_min": null,
+          "price_range_max": null
+        },
+        {
+          "platform": "pc",
+          "lowest_bin": 16250,
+          "price_tiers": "16250,16250,17250,17250,17500",
+          "price_range_min": null,
+          "price_range_max": null
+        }
+      ],
+      "source_url": "https://www.futbin.com/27/player/23057/martin-odegaard"
     },
     "23116": {
       "blocked_by_site": false,
