@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import HealthKit
 
 @MainActor
@@ -9,6 +10,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var restingHeartRate: Double?
     @Published private(set) var latestHeartRate: Double?
     @Published private(set) var workouts: [HKWorkout] = []
+    @Published private(set) var isRefreshing = false
     @Published var lastError: String?
 
     private let store = HKHealthStore()
@@ -40,11 +42,15 @@ final class HealthKitManager: ObservableObject {
     }
 
     func refreshToday() async {
+        guard isAvailable else { return }
+        isRefreshing = true
+        lastError = nil
         async let steps: Void = loadTodaySteps()
         async let resting: Void = loadRestingHeartRate()
         async let heart: Void = loadLatestHeartRate()
         async let sessions: Void = loadRecentWorkouts()
         _ = await (steps, resting, heart, sessions)
+        isRefreshing = false
     }
 
     private func loadTodaySteps() async {
@@ -54,8 +60,7 @@ final class HealthKitManager: ObservableObject {
         let value: Double? = await withCheckedContinuation { continuation in
             let query = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: predicate,
                                           options: .cumulativeSum) { _, result, _ in
-                let count = result?.sumQuantity()?.doubleValue(for: .count())
-                continuation.resume(returning: count)
+                continuation.resume(returning: result?.sumQuantity()?.doubleValue(for: .count()))
             }
             store.execute(query)
         }
@@ -84,7 +89,8 @@ final class HealthKitManager: ObservableObject {
     }
 
     private func loadRecentWorkouts() async {
-        let predicate = HKQuery.predicateForSamples(withStart: Calendar.current.date(byAdding: .day, value: -30, to: Date()), end: Date())
+        let start = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date())
         let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
         workouts = await withCheckedContinuation { continuation in
             let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate,
@@ -92,6 +98,21 @@ final class HealthKitManager: ObservableObject {
                 continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
             }
             store.execute(query)
+        }
+    }
+}
+
+private extension HKWorkoutActivityType {
+    var name: String {
+        switch self {
+        case .walking: return "Marche"
+        case .running: return "Course"
+        case .cycling: return "Vélo"
+        case .swimming: return "Natation"
+        case .traditionalStrengthTraining: return "Musculation"
+        case .functionalStrengthTraining: return "Renforcement"
+        case .highIntensityIntervalTraining: return "HIIT"
+        default: return "Entraînement"
         }
     }
 }
