@@ -63,6 +63,7 @@ function activate(key){
   if(el===pageHead)return;
   const show=key==="home" ? el.id==="homeMenu" : el.dataset.appTab===key;
   el.classList.toggle("tab-hidden",!show);
+  el.style.setProperty("display",show ? (el.id==="homeMenu" ? "block" : "") : "none","important");
   el.setAttribute("aria-hidden",String(!show));
  });
  pageHead.hidden=key==="home";
@@ -71,5 +72,7 @@ function activate(key){
 }
 main.addEventListener("click",e=>{const b=e.target.closest("[data-go-tab]");if(b)activate(b.dataset.goTab);});
 activate("home");
+const observer=new MutationObserver(()=>activate(main.dataset.currentTab||"home"));
+observer.observe(main,{childList:true});
 })();
 </script></body></html>
