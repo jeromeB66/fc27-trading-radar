@@ -40,3 +40,13 @@
 
 /* Bibliothèque Ciqual et analyse photo */
 .nt-search-label{display:block;color:var(--muted);font-size:11px}.nt-search-label input{display:block;width:100%;margin-top:6px}.nt-food-result{display:block;width:100%;text-align:left;margin:7px 0;padding:12px!important;background:#111722!important;border:1px solid var(--line)!important;border-radius:12px!important}.nt-food-result b,.nt-food-result small{display:block}.nt-food-result small{color:var(--muted);margin-top:4px}.nt-plate-item{padding:12px 0;border-bottom:1px solid var(--line)}.nt-plate-item b,.nt-plate-item small{display:block}.nt-plate-item small{color:var(--muted);font-size:11px;margin:4px 0 8px}.nt-plate-item button{background:#26351f!important;color:var(--accent)!important}
+
+/* MY COACH — navigation principale par onglets */
+.app-tabs{justify-content:flex-start;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px 7px calc(8px + env(safe-area-inset-bottom));}
+.app-tabs::-webkit-scrollbar{display:none}
+.app-tabs button{flex:1 0 64px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:var(--muted);font:700 10px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:5px 3px;border-radius:10px;white-space:nowrap}
+.app-tabs button span{font-size:18px;line-height:1.2}
+.app-tabs button.active{color:var(--accent);background:#26351f}
+.tab-hidden{display:none!important}
+main{padding-bottom:18px}
+@media(min-width:700px){.app-tabs{justify-content:center}.app-tabs button{flex:0 1 92px;font-size:12px}.app-tabs button span{font-size:20px}}
