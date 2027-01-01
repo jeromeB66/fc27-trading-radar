@@ -18,16 +18,16 @@
 (()=>{"use strict";
 const nav=document.querySelector(".app-tabs");
 if(!nav)return;
-nav.querySelector('a[href="#syncPanel"]')?.remove();
+nav.querySelectorAll('a').forEach(a=>a.remove());
 const labels={home:"Accueil",sport:"Sport",nutrition:"Nutrition",progress:"Progression",activity:"Activité",couple:"Couple",account:"Compte"};
 function category(el){
  const id=el.id||"",t=(el.innerText||el.textContent||"").toLowerCase();
- if(id==="coupleSpace")return "couple";
- if(id==="syncPanel"||t.includes("sécurité des données")||t.includes("compte & synchronisation"))return "account";
+ if(id==="coupleSpace"||t.includes("notre progression commune"))return "couple";
+ if(id==="syncPanel"||t.includes("sécurité des données")||t.includes("compte & synchronisation")||t.includes("connexion et synchronisation"))return "account";
  if(id==="bodySection"||t.includes("suivi corporel")||t.includes("poids & mensurations"))return "progress";
  if(id==="workoutSection"||id==="historySection"||t.includes("programme")||t.includes("dernières séances"))return "sport";
  if(id==="nutritionSection"||id==="recipeSection"||id==="foodDiary"||id==="nutritionTools"||t.includes("journal alimentaire")||t.includes("outils nutrition")||t.includes("ajouter une recette personnelle")||t.includes("recettes & meal prep"))return "nutrition";
- if(t.includes("cardio & activités")||t.includes("ajouter une activité"))return "activity";
+ if(t.includes("cardio & activités")||t.includes("ajouter une activité")||t.includes("activité •"))return "activity";
  if(el.classList.contains("coach-week")||t.includes("objectifs de la semaine")||t.includes("ma semaine"))return "home";
  if(t.includes("aujourd’hui")||t.includes("aujourd'hui"))return "home";
  return "home";
