@@ -196,6 +196,15 @@ struct SportView: View {
                         Label("Natation : 2 séances par semaine", systemImage: "figure.pool.swim")
                     }
                 }
+                if profile == "Jérôme" {
+                    Section("Carnet de musculation") {
+                        NavigationLink {
+                            ExerciseJournalView(profile: profile)
+                        } label: {
+                            Label("Exercices, séries, répétitions et charges", systemImage: "list.clipboard")
+                        }
+                    }
+                }
                 Section("Enregistrer une séance") {
                     TextField("Nom de la séance", text: $title)
                     TextField("Durée en minutes", text: $duration).keyboardType(.numberPad)
