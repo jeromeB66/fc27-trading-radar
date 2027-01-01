@@ -106,3 +106,13 @@ main.show-home-menu>#homeMenu{display:block!important}
 .home-tile .tile-icon{width:34px;height:34px;stroke:#fff;stroke-width:1.75;filter:drop-shadow(0 1px 2px #ffffff35)}
 .home-tile b{font-size:15px;letter-spacing:.15px}
 @media(max-width:360px){.home-grid{gap:11px 9px}.home-tile{min-height:122px}.home-tile .icon-orb{width:60px;height:60px}}
+
+/* MY COACH — galerie personnelle des assiettes */
+.nt-gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.nt-gallery-card{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#151d2a}
+.nt-gallery-card img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#0d121b}
+.nt-gallery-card>div{padding:9px;display:grid;gap:5px}
+.nt-gallery-card b{font-size:12px}
+.nt-gallery-card small{font-size:10px;color:var(--muted)}
+.nt-gallery-card button{font-size:11px;padding:7px!important}
+#ntSavePlate{display:block;width:100%;margin-top:9px}
