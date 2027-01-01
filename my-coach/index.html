@@ -49,12 +49,16 @@ function category(el){
  if(t.includes("aujourd’hui")||t.includes("aujourd'hui"))return "home";
  return "home";
 }
-main.querySelectorAll(":scope > section").forEach(el=>{el.dataset.appTab=category(el);});
-main.querySelectorAll(":scope > .footnote").forEach(el=>el.dataset.appTab="home");
+main.querySelectorAll(":scope > *").forEach(el=>{
+ if(el===pageHead)return;
+ if(el.id==="homeMenu"){el.dataset.appTab="home";return;}
+ el.dataset.appTab=category(el);
+});
 function activate(key){
  if(!labels[key])key="home";
- main.querySelectorAll(":scope > [data-app-tab]").forEach(el=>{
-  const show=el.dataset.appTab===key;
+ main.querySelectorAll(":scope > *").forEach(el=>{
+  if(el===pageHead)return;
+  const show=key==="home" ? el.id==="homeMenu" : el.dataset.appTab===key;
   el.classList.toggle("tab-hidden",!show);
   el.setAttribute("aria-hidden",String(!show));
  });
