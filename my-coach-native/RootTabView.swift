@@ -14,6 +14,8 @@ struct RootTabView: View {
             TrackingView(profile: selectedProfile)
                 .environmentObject(store)
                 .tabItem { Label("Suivi", systemImage: "chart.xyaxis.line") }
+            CardioView()
+                .tabItem { Label("Cardio", systemImage: "heart.fill") }
             SportView(profile: selectedProfile)
                 .environmentObject(store)
                 .tabItem { Label("Sport", systemImage: "dumbbell.fill") }
