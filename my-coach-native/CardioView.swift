@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import HealthKit
 
 struct CardioView: View {
     @EnvironmentObject private var health: HealthKitManager
