@@ -38,7 +38,8 @@ pageHead.innerHTML='<button type="button" class="back-home" data-go-tab="home">�
 main.prepend(pageHead);
 function category(el){
  const id=el.id||"",t=(el.innerText||el.textContent||"").toLowerCase();
- if(id==="homeMenu"||el.classList.contains("welcome"))return "home";
+ if(id==="homeMenu")return "home";
+ if(el.classList.contains("welcome"))return "other";
  if(id==="coupleSpace"||t.includes("notre progression commune"))return "couple";
  if(id==="syncPanel"||t.includes("sécurité des données")||t.includes("compte & synchronisation")||t.includes("connexion et synchronisation"))return "home";
  if(id==="bodySection"||t.includes("suivi corporel")||t.includes("poids & mensurations"))return "progress";
