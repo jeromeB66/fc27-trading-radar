@@ -29,6 +29,22 @@ struct TrainingEntry: Identifiable, Codable {
     var notes: String
 }
 
+struct ExerciseSet: Identifiable, Codable {
+    var id = UUID()
+    var reps: Int
+    var loadKg: Double
+    var completed: Bool
+}
+
+struct ExerciseLog: Identifiable, Codable {
+    var id = UUID()
+    var profile: String
+    var sessionName: String
+    var exerciseName: String
+    var date: Date
+    var sets: [ExerciseSet]
+}
+
 struct Recipe: Identifiable, Codable {
     var id = UUID()
     var title: String
@@ -43,16 +59,16 @@ final class MYCoachStore: ObservableObject {
     @Published var bodyEntries: [BodyEntry] = [] { didSet { save(bodyEntries, key: "bodyEntries") } }
     @Published var hydrationEntries: [HydrationEntry] = [] { didSet { save(hydrationEntries, key: "hydrationEntries") } }
     @Published var trainingEntries: [TrainingEntry] = [] { didSet { save(trainingEntries, key: "trainingEntries") } }
+    @Published var exerciseLogs: [ExerciseLog] = [] { didSet { save(exerciseLogs, key: "exerciseLogs") } }
     @Published var recipes: [Recipe] = [] { didSet { save(recipes, key: "recipes") } }
 
     init() {
         bodyEntries = load([BodyEntry].self, key: "bodyEntries") ?? []
         hydrationEntries = load([HydrationEntry].self, key: "hydrationEntries") ?? []
         trainingEntries = load([TrainingEntry].self, key: "trainingEntries") ?? []
+        exerciseLogs = load([ExerciseLog].self, key: "exerciseLogs") ?? []
         recipes = load([Recipe].self, key: "recipes") ?? Self.starterRecipes
     }
-
-    var starterRecipes: [Recipe] { Self.starterRecipes }
 
     func addWater(profile: String, milliliters: Int) {
         hydrationEntries.append(HydrationEntry(profile: profile, date: Date(), milliliters: milliliters))
@@ -74,8 +90,17 @@ final class MYCoachStore: ObservableObject {
                                              durationMinutes: duration, notes: notes))
     }
 
+    func addExerciseLog(profile: String, session: String, exercise: String, sets: [ExerciseSet]) {
+        exerciseLogs.append(ExerciseLog(profile: profile, sessionName: session,
+                                        exerciseName: exercise, date: Date(), sets: sets))
+    }
+
     func entries(for profile: String) -> [BodyEntry] {
         bodyEntries.filter { $0.profile == profile }.sorted { $0.date < $1.date }
+    }
+
+    func exercises(for profile: String) -> [ExerciseLog] {
+        exerciseLogs.filter { $0.profile == profile }.sorted { $0.date > $1.date }
     }
 
     private func save<T: Encodable>(_ value: T, key: String) {
