@@ -195,3 +195,5 @@ main.show-home-menu>#homeMenu{display:block!important}
 .fv-food-row button{color:var(--muted)}
 .fv-activity{background:linear-gradient(145deg,#202b3d,#151c29);color:var(--text);border:1px solid #3b4a61}
 .fv-activity-head small,.fv-activity p,.fv-activity-head>strong{color:var(--muted)}
+
+.nt-food-suggestions{position:relative;z-index:5;max-height:260px;overflow:auto;margin:5px 0 10px;padding:4px 8px;background:#151c28;border:1px solid var(--line);border-radius:12px}.nt-food-suggestions[hidden]{display:none}.nt-supp-library{display:grid;gap:4px;margin-top:10px}.nt-supp-library .nt-secondary{width:100%;text-align:left;padding:12px;margin:6px 0}.nt-supp-library .nt-food-result{margin:0}
