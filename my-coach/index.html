@@ -16,12 +16,29 @@
 <dialog id="recipeDialog"><div class="section-head"><div><p class="eyebrow">FICHE RECETTE</p><h3 id="recipeTitle"></h3></div><button type="button" class="close" id="closeRecipe">×</button></div><div id="recipeDetails"></div></dialog>
 <script src="./app.js"></script><script src="./enhancements.js"></script><script src="./nutrition.js"></script><script src="./couple.js"></script><script src="./sync.js"></script><script src="./coach-plus.js"></script><script src="./nutrition-tools.js"></script><script>document.getElementById("refreshApp").addEventListener("click",async function(){const b=this;b.disabled=true;b.innerHTML="↻ <span>Actualisation…</span>";try{if("serviceWorker"in navigator){const reg=await navigator.serviceWorker.getRegistration("./");if(reg){await reg.update();let worker=reg.installing;if(worker){await new Promise(resolve=>{if(worker.state==="installed"||worker.state==="activated"||worker.state==="redundant")return resolve();worker.addEventListener("statechange",()=>{if(worker.state==="installed"||worker.state==="activated"||worker.state==="redundant")resolve();});});}if(reg.waiting){const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));reg.waiting.postMessage({type:"SKIP_WAITING"});await Promise.race([changed,new Promise(resolve=>setTimeout(resolve,2500))]);}}}}catch(e){}window.location.reload();});</script><script>
 (()=>{"use strict";
-const nav=document.querySelector(".app-tabs");
-if(!nav)return;
-nav.querySelectorAll('a').forEach(a=>a.remove());
+const main=document.querySelector("main");
+const oldNav=document.querySelector(".app-tabs");
+if(oldNav)oldNav.remove();
 const labels={home:"Accueil",sport:"Sport",nutrition:"Nutrition",progress:"Progression",activity:"Activité",couple:"Couple",account:"Compte"};
+const menu=document.createElement("section");
+menu.id="homeMenu";menu.className="home-menu";menu.dataset.appTab="home";
+menu.innerHTML='<p class="eyebrow">VOTRE ESPACE</p><h3>Que souhaitez-vous faire ?</h3><div class="home-grid">'+
+'<button type="button" class="home-tile" data-go-tab="sport"><span class="tile-icon">🏋️</span><b>Sport</b><small>Programmes, séances et exercices</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="nutrition"><span class="tile-icon">🥗</span><b>Nutrition</b><small>Repas, recettes, compléments et scans</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="progress"><span class="tile-icon">📈</span><b>Progression</b><small>Poids, mensurations et évolution</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="activity"><span class="tile-icon">🚶</span><b>Activité</b><small>Pas, marche, natation et cardio</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="couple"><span class="tile-icon">♡</span><b>Espace couple</b><small>Votre suivi commun</small><span class="tile-arrow">›</span></button>'+
+'<button type="button" class="home-tile" data-go-tab="account"><span class="tile-icon">⚙️</span><b>Compte & réglages</b><small>Profils, synchronisation et données</small><span class="tile-arrow">›</span></button>'+
+'</div>';
+const welcome=main.querySelector(".welcome");
+if(welcome)welcome.insertAdjacentElement("afterend",menu);else main.prepend(menu);
+const pageHead=document.createElement("div");
+pageHead.className="page-navigation";pageHead.hidden=true;
+pageHead.innerHTML='<button type="button" class="back-home" data-go-tab="home">‹ <span>Retour à l’accueil</span></button><span class="page-name"></span>';
+main.prepend(pageHead);
 function category(el){
  const id=el.id||"",t=(el.innerText||el.textContent||"").toLowerCase();
+ if(id==="homeMenu"||el.classList.contains("welcome"))return "home";
  if(id==="coupleSpace"||t.includes("notre progression commune"))return "couple";
  if(id==="syncPanel"||t.includes("sécurité des données")||t.includes("compte & synchronisation")||t.includes("connexion et synchronisation"))return "account";
  if(id==="bodySection"||t.includes("suivi corporel")||t.includes("poids & mensurations"))return "progress";
@@ -32,7 +49,6 @@ function category(el){
  if(t.includes("aujourd’hui")||t.includes("aujourd'hui"))return "home";
  return "home";
 }
-const main=document.querySelector("main");
 main.querySelectorAll(":scope > section").forEach(el=>{el.dataset.appTab=category(el);});
 main.querySelectorAll(":scope > .footnote").forEach(el=>el.dataset.appTab="home");
 function activate(key){
@@ -42,14 +58,11 @@ function activate(key){
   el.classList.toggle("tab-hidden",!show);
   el.setAttribute("aria-hidden",String(!show));
  });
- nav.querySelectorAll("[data-tab]").forEach(b=>{
-  const on=b.dataset.tab===key;
-  b.classList.toggle("active",on);
-  b.setAttribute("aria-current",on?"page":"false");
- });
+ pageHead.hidden=key==="home";
+ pageHead.querySelector(".page-name").textContent=labels[key];
  window.scrollTo({top:0,behavior:"instant"});
 }
-nav.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)activate(b.dataset.tab)});
+main.addEventListener("click",e=>{const b=e.target.closest("[data-go-tab]");if(b)activate(b.dataset.goTab);});
 activate("home");
 })();
 </script></body></html>
