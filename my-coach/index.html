@@ -18,6 +18,7 @@
 (()=>{"use strict";
 const nav=document.querySelector(".app-tabs");
 if(!nav)return;
+nav.querySelector('a[href="#syncPanel"]')?.remove();
 const labels={home:"Accueil",sport:"Sport",nutrition:"Nutrition",progress:"Progression",activity:"Activité",couple:"Couple",account:"Compte"};
 function category(el){
  const id=el.id||"",t=(el.innerText||el.textContent||"").toLowerCase();
