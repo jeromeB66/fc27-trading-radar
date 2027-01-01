@@ -73,13 +73,17 @@ struct DashboardView: View {
                     }.padding().frame(maxWidth: .infinity, alignment: .leading)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
                     HStack {
-                        MetricTile(title: "Pas aujourd'hui", value: health.todaySteps.map { Int($0).formatted() } ?? "—", icon: "figure.walk")
+                        MetricTile(title: "Pas / objectif", value: health.todaySteps.map { "\(Int($0).formatted()) / \(stepsGoal)" } ?? "—", icon: "figure.walk")
                         MetricTile(title: "Hydratation", value: "\(store.waterToday(profile: profile)) / \(waterGoal) ml", icon: "drop.fill")
                     }
                     HStack {
                         MetricTile(title: "FC repos", value: health.restingHeartRate.map { "\(Int($0)) bpm" } ?? "—", icon: "heart")
-                        MetricTile(title: "Séances importées", value: "\(health.workouts.count)", icon: "waveform.path.ecg")
+                        MetricTile(title: "Calories actives", value: health.activeEnergyToday.map { "\(Int($0)) kcal" } ?? "—", icon: "flame.fill")
                     }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack { Text("Hydratation du jour").font(.caption.bold()); Spacer(); Text("\(store.waterToday(profile: profile)) / \(waterGoal) ml").font(.caption).monospacedDigit() }
+                        ProgressView(value: min(Double(store.waterToday(profile: profile)) / Double(waterGoal), 1)).tint(.cyan)
+                    }.padding(.horizontal, 2)
                     HStack(spacing: 10) {
                         Button { store.addWater(profile: profile, milliliters: 250) } label: {
                             Label("+ 250 ml", systemImage: "drop").frame(maxWidth: .infinity).padding(.vertical, 11)
@@ -122,6 +126,10 @@ struct TrackingView: View {
     @EnvironmentObject private var store: MYCoachStore
     @State private var weight = ""
     @State private var waist = ""
+    @State private var hips = ""
+    @State private var chest = ""
+    @State private var arm = ""
+    @State private var thigh = ""
 
     private var entries: [BodyEntry] { store.entries(for: profile) }
 
@@ -130,12 +138,20 @@ struct TrackingView: View {
             List {
                 Section("Nouvelle pesée") {
                     TextField("Poids en kg", text: $weight).keyboardType(.decimalPad)
-                    TextField("Tour de taille en cm (facultatif)", text: $waist).keyboardType(.decimalPad)
+                    TextField("Tour de taille en cm", text: $waist).keyboardType(.decimalPad)
+                    TextField("Tour de hanches en cm", text: $hips).keyboardType(.decimalPad)
+                    TextField("Tour de poitrine en cm", text: $chest).keyboardType(.decimalPad)
+                    TextField("Tour de bras en cm", text: $arm).keyboardType(.decimalPad)
+                    TextField("Tour de cuisse en cm", text: $thigh).keyboardType(.decimalPad)
                     Button("Enregistrer la mesure") {
                         guard let w = Double(weight.replacingOccurrences(of: ",", with: ".")), w > 0 else { return }
                         let v = Double(waist.replacingOccurrences(of: ",", with: "."))
-                        store.addBody(profile: profile, weight: w, waist: v)
-                        weight = ""; waist = ""
+                        let h = Double(hips.replacingOccurrences(of: ",", with: "."))
+                        let c = Double(chest.replacingOccurrences(of: ",", with: "."))
+                        let a = Double(arm.replacingOccurrences(of: ",", with: "."))
+                        let t = Double(thigh.replacingOccurrences(of: ",", with: "."))
+                        store.addBody(profile: profile, weight: w, waist: v, hips: h, chest: c, arm: a, thigh: t)
+                        weight = ""; waist = ""; hips = ""; chest = ""; arm = ""; thigh = ""
                     }.disabled(Double(weight.replacingOccurrences(of: ",", with: ".")) == nil)
                 }
                 Section("Évolution du poids") {
