@@ -69,3 +69,15 @@ body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .page-name{font-size:12px;color:var(--accent);font-weight:850;letter-spacing:.8px;text-transform:uppercase}
 .tab-hidden{display:none!important}
 @media(max-width:360px){.home-grid{gap:8px}.home-tile{padding:13px 11px;min-height:138px}.home-tile b{font-size:14px}}
+
+/* MY COACH — navigation visuelle 6 espaces, grille de référence */
+.home-menu{margin:8px 0 20px;padding:0}
+.home-menu>h3{font-size:21px;margin:0 0 14px;letter-spacing:-.4px}
+.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:linear-gradient(145deg,#1b2230,#141a25);border:1px solid #354052;border-radius:20px;padding:12px 6px}
+.home-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;min-width:0;min-height:132px;padding:12px 5px;background:transparent;border:0;border-radius:12px;color:var(--text);text-align:center}
+.home-tile:active{background:#ffffff0b;transform:scale(.98)}
+.home-tile .tile-icon{display:block;width:29px;height:29px;fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin:2px auto 4px}
+.home-tile b{font-size:15px;line-height:1.2}
+.home-tile small{font-size:11px;line-height:1.35;color:var(--muted);max-width:112px}
+.home-tile .tile-arrow{display:none}
+@media(min-width:560px){.home-grid{padding:18px 12px}.home-tile{min-height:145px}.home-tile b{font-size:17px}.home-tile small{font-size:13px;max-width:150px}}
