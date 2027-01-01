@@ -41,7 +41,7 @@ export default {
     if (!/^[A-Za-z0-9_-]{6,64}$/.test(familyId)) return json({ error: "Identifiant de famille invalide." }, 400);
 
     if (request.method === "GET") {
-      const row = await env.DB.prepare("SELECT revision, payload, updated_at FROM family_sync WHERE family_id = ?")
+      const row = await env.DB.prepare("SELECT revision, payload, updated_at FROM couple_sync WHERE family_id = ?")
         .bind(familyId).first();
       return json({ revision: row?.revision ?? 0, payload: row?.payload ?? null, updatedAt: row?.updated_at ?? null });
     }
@@ -56,13 +56,13 @@ export default {
         return json({ error: "Révision ou sauvegarde invalide." }, 400);
       }
       const now = new Date().toISOString();
-      await env.DB.prepare("INSERT OR IGNORE INTO family_sync (family_id, revision, payload, updated_at) VALUES (?, 0, NULL, ?)")
-        .bind(familyId, now).run();
       const result = await env.DB.prepare(
-        "UPDATE family_sync SET revision = revision + 1, payload = ?, updated_at = ? WHERE family_id = ? AND revision = ?"
-      ).bind(body.payload, now, familyId, body.expectedRevision).run();
+        "INSERT INTO couple_sync (family_id, payload, revision, updated_at) SELECT ?, ?, 1, ? WHERE ? = 0 " +
+        "ON CONFLICT(family_id) DO UPDATE SET payload = excluded.payload, revision = couple_sync.revision + 1, updated_at = excluded.updated_at " +
+        "WHERE couple_sync.revision = ?"
+      ).bind(familyId, body.payload, now, body.expectedRevision, body.expectedRevision).run();
       if (!result.meta || result.meta.changes !== 1) {
-        const current = await env.DB.prepare("SELECT revision FROM family_sync WHERE family_id = ?").bind(familyId).first();
+        const current = await env.DB.prepare("SELECT revision FROM couple_sync WHERE family_id = ?").bind(familyId).first();
         return json({ error: "Conflit : une sauvegarde plus récente existe.", revision: current?.revision ?? 0 }, 409);
       }
       return json({ ok: true, revision: body.expectedRevision + 1, updatedAt: now });
