@@ -9,7 +9,7 @@ let cfg=read(KEY);$("syncUrl").value=cfg.url||"";$("syncFamily").value=cfg.famil
 const status=(msg,err=false)=>{$("syncStatus").textContent=msg;$("syncStatus").style.color=err?"#ff8b8b":""};
 const enc=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
-const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const b64=b=>{const bytes=new Uint8Array(b);let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary)};
 const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function keyFrom(pass,salt,iterations){const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
 async function encrypt(obj,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iterations=310000,key=await keyFrom(pass,salt,iterations),plain=new TextEncoder().encode(JSON.stringify(obj)),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,plain);return JSON.stringify({v:1,salt:b64(salt),iv:b64(iv),ciphertext:b64(cipher),iterations})}
