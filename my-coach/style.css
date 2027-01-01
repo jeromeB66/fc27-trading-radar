@@ -81,3 +81,7 @@ body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .home-tile small{font-size:11px;line-height:1.35;color:var(--muted);max-width:112px}
 .home-tile .tile-arrow{display:none}
 @media(min-width:560px){.home-grid{padding:18px 12px}.home-tile{min-height:145px}.home-tile b{font-size:17px}.home-tile small{font-size:13px;max-width:150px}}
+
+/* Strict launch screen: only the six navigation destinations are visible */
+main.show-home-menu> :not(#homeMenu):not(.page-navigation){display:none!important}
+main.show-home-menu>#homeMenu{display:block!important}
