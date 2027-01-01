@@ -20,3 +20,6 @@
 .v2-trend{margin-top:14px;padding:12px;background:#111722;border:1px solid var(--line);border-radius:12px}.v2-trend>small{font-size:10px;letter-spacing:1px;color:var(--muted);font-weight:800}.v2-trend svg{display:block;width:100%;height:64px;margin-top:5px}
 
 .set-row{padding:7px 0;border-top:1px solid #283142}.set-row>span{display:block;color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.7px;margin-bottom:3px}.set-row .inputs{gap:7px}
+
+/* MY COACH — journal nutritionnel */
+#foodDiary{scroll-margin-top:16px}.food-goals,.food-totals{display:grid;grid-template-columns:1fr 1fr;gap:10px}.food-goals label,.food-date-label{display:block;color:var(--muted);font-size:11px}.food-goals input,.food-date-label input{display:block;width:100%;margin-top:5px}.food-date-label{margin-top:12px}.food-totals{margin:14px 0}.food-totals>div{background:#111722;border:1px solid var(--line);border-radius:13px;padding:12px;min-width:0}.food-totals small{font-size:11px;color:var(--muted)}.food-totals strong{display:block;font-size:21px;margin:6px 0}.food-meal{margin-top:15px}.food-meal h4{margin:0 0 5px;color:var(--accent)}.food-meal .history-item button{border:1px solid var(--line);background:#253044;color:var(--text);border-radius:9px;padding:3px 10px;font-size:18px}@media(max-width:390px){.food-goals,.food-totals{grid-template-columns:1fr}}
