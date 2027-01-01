@@ -24,5 +24,5 @@ Les deux appareils utiliseront la même URL Worker, le même identifiant de fami
 - Le contenu envoyé à D1 est chiffré sur l'appareil en AES-GCM ; le serveur ne reçoit pas la phrase de chiffrement.
 - Le jeton d'accès autorise l'accès à l'API ; toute personne qui le possède peut remplacer ou télécharger l'enveloppe chiffrée, mais ne peut pas la déchiffrer sans la phrase.
 - Perdre la phrase de chiffrement rend les sauvegardes cloud illisibles.
-- Les données restent locales tant que le Worker n'est pas déployé et configuré dans MY COACH.
+- Les données restent locales tant que le Worker n'est pas déployé et configuré dans MY COACH. Le Worker expose /health et /sync/{familyId}, limite les sauvegardes à 1,5 Mo et utilise une mise à jour SQL conditionnelle atomique pour gérer les conflits.
 - Ce service n'est pas encore certifié ni audité pour des données médicales ; il s'agit d'un stockage de suivi sportif personnel.
