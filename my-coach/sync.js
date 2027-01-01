@@ -56,7 +56,7 @@ CATEGORIES.forEach(([key])=>{if(typeof share[key]!=="boolean")share[key]=false})
 function renderShare(){const host=$("cloudShareOptions");if(!host)return;host.innerHTML=CATEGORIES.map(([key,label])=>`<label class="cloud-share-row"><span>${label}</span><input type="checkbox" data-cloud-share="${key}" ${share[key]?"checked":""}></label>`).join("");}
 function profileIndex(){return Number(localStorage.getItem(PROFILE_KEY)||0)===1?1:0}
 function setProfileIndex(i){localStorage.setItem(PROFILE_KEY,String(i));const select=$("profileSelect");if(select){select.value=String(i);select.dispatchEvent(new Event("change"))}const p=$("cloudProfile");if(p)p.value=String(i);const label=$("cloudProfileLabel");if(label)label.textContent="Profil : "+(i?"Sandy":"Jérôme")}
-function setAuthView(isAuth){$("cloudLoading").hidden=true;$("cloudAuth").hidden=isAuth;$("cloudAccount").hidden=!isAuth}
+function setAuthView(isAuth){$("cloudLoading").hidden=true;$("cloudAuth").hidden=isAuth;$("cloudAccount").hidden=!isAuth;const profileSelect=$("profileSelect");if(profileSelect)profileSelect.disabled=isAuth}
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function getSnapshots(){const legacy=read("my_coach_v1",{profiles:[{},{}]}),v2=read("my_coach_v2",{p:[{},{}]});legacy.profiles=legacy.profiles||[{},{}];v2.p=v2.p||[{},{}];while(legacy.profiles.length<2)legacy.profiles.push({});while(v2.p.length<2)v2.p.push({});return {legacy,v2}}
 function getCategoryData(index,category){const {legacy,v2}=getSnapshots(),p=legacy.profiles[index]||{},x=v2.p[index]||{};
