@@ -40,3 +40,13 @@ Le journal calcule les apports à partir des valeurs nutritionnelles saisies : i
 - Contrôle de partage local indépendant pour chaque profil : masquer ou afficher ses indicateurs dans l'espace couple.
 - Les indicateurs sont calculés depuis les journaux existants et ne dupliquent pas les données.
 - Cette vue commune fonctionne sur les données présentes sur un même appareil. Elle ne synchronise pas encore deux iPhone à distance ; aucune donnée personnelle n'est envoyée vers un serveur par cette fonctionnalité.
+
+
+## V2.3 — Synchronisation chiffrée (préparation)
+- Interface de configuration du serveur cloud indépendant, de l'identifiant de famille et du jeton d'accès.
+- Chiffrement AES-GCM côté navigateur avec clé dérivée par PBKDF2 ; la phrase de chiffrement n'est pas conservée dans le stockage local.
+- Fusion des journaux des deux profils avant envoi et contrôle de révision pour détecter les modifications concurrentes.
+- Synchronisation volontaire par bouton ; pas encore automatique en arrière-plan.
+- Le Worker Cloudflare et le schéma D1 sont fournis dans `my-coach-sync/`. Le service doit être déployé et configuré par le propriétaire du compte Cloudflare avant utilisation.
+
+La synchronisation cloud ne transporte pas les données Apple Santé de l'application iOS native. Elle concerne les données PWA stockées localement. Le service n'a pas encore fait l'objet d'un audit de sécurité et ne doit pas être présenté comme un service médical.
