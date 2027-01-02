@@ -11,6 +11,8 @@ function startRest(){remaining=(plans[exercise]||plans[6]).rest;resting=true;$("
 function nextExercise(){stopTimer();if(exercise<program.exercises.length-1){exercise++;set=0;update();say("On passe à "+program.exercises[exercise]+". Prends position, on commence quand tu es prêt.")}else{say("Bravo, tous les exercices sont terminés.");finish()}}
 function launch(index){program=window.__MYCOACH_PROGRAMS__?.[index];if(!program)return;exercise=0;set=0;records=[];update();$("liveVoiceToggle").checked=true;dialog.showModal();say("Bienvenue sur "+program.name+". On avance série après série. Commence quand tu es prêt.")}
 $("workouts").addEventListener("click",e=>{const b=e.target.closest("[data-program]");if(!b)return;e.preventDefault();launch(Number(b.dataset.program))});
+window.__MYCOACH_START_SESSION__=launch;
+$("coachDiscover")?.addEventListener("click",()=>{if(window.__MYCOACH_GET_PROFILE__?.()&&window.__MYCOACH_GET_PROFILE__().name==="Sandy"){document.getElementById("workoutSection").scrollIntoView({behavior:"smooth",block:"start"});return;}launch(0);});
 $("liveSetDone").addEventListener("click",()=>{if(resting)return;records.push({name:program.exercises[exercise],kg:Number($("liveKg").value)||null,reps:Number($("liveReps").value)||null});if(set<2){set++;update();startRest()}else{say("Très bien, les trois séries sont terminées.");nextExercise()}});
 $("liveSkipRest").addEventListener("click",()=>{stopTimer();say("Repos terminé. À toi de jouer !")});
 $("liveNextExercise").addEventListener("click",nextExercise);
