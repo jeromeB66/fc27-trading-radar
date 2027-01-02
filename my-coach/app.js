@@ -4,7 +4,7 @@ const PROGRAMS=[
 {name:"Upper B",focus:"Haut du corps • volume",exercises:["Développé incliné machine","Tirage vertical prise neutre","Chest press convergente","Rowing poitrine appuyée","Oiseau machine","Élévations latérales","Curl biceps","Extension triceps au-dessus de la tête"]},
 {name:"Lower B",focus:"Bas du corps • chaîne postérieure",exercises:["Hack squat ou presse","Leg curl couché","Fentes Smith","Hip thrust","Leg extension","Mollets","Gainage"]}
 ];
-window.__MYCOACH_PROGRAMS__=PROGRAMS;\nwindow.__MYCOACH_GET_PROFILE__=()=>profile();\nwindow.__MYCOACH_SAVE_RENDER__=()=>{save();render()};\nwindow.__MYCOACH_PROGRAMS__=PROGRAMS;
+window.__MYCOACH_PROGRAMS__=PROGRAMS;
 window.__MYCOACH_GET_PROFILE__=()=>profile();
 window.__MYCOACH_SAVE_RENDER__=()=>{save();render()};
 const RECIPES=[
