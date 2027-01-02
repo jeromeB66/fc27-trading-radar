@@ -54,4 +54,4 @@ classify();activate("home",false);
 const observer=new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1){if(n.matches?.(":scope"))n.dataset.appTab=category(n);n.querySelectorAll?.(":scope > *").forEach(x=>{if(!x.dataset.appTab)x.dataset.appTab=category(x)});}activate(main.dataset.currentTab||"home",main.dataset.currentTab==="home"&&pageHead.hidden===false);});
 observer.observe(main,{childList:true});
 })();;
-</script><script src="./coach-session.js?v=1"></script></body></html>
+</script><script src="./coach-session.js?v=2"></script></body></html>
