@@ -12,7 +12,7 @@ function nextExercise(){stopTimer();if(exercise<program.exercises.length-1){exer
 function launch(index){program=window.__MYCOACH_PROGRAMS__?.[index];if(!program)return;exercise=0;set=0;records=[];update();$("liveVoiceToggle").checked=true;dialog.showModal();say("Bienvenue sur "+program.name+". On avance série après série. Commence quand tu es prêt.")}
 $("workouts").addEventListener("click",e=>{const b=e.target.closest("[data-program]");if(!b)return;e.preventDefault();launch(Number(b.dataset.program))});
 window.__MYCOACH_START_SESSION__=launch;
-$("coachDiscover")?.addEventListener("click",()=>{if(window.__MYCOACH_GET_PROFILE__?.()&&window.__MYCOACH_GET_PROFILE__().name==="Sandy"){document.getElementById("workoutSection").scrollIntoView({behavior:"smooth",block:"start"});return;}launch(0);});
+$("coachDiscover")?.addEventListener("click",()=>{const picker=$("coachProgramPicker"),button=$("coachDiscover");picker.hidden=!picker.hidden;button.setAttribute("aria-expanded",String(!picker.hidden));button.innerHTML=picker.hidden?'Choisir ma séance <span>→</span>':'Masquer les séances <span>↑</span>';if(!picker.hidden)picker.scrollIntoView({behavior:"smooth",block:"nearest"});});
 $("liveSetDone").addEventListener("click",()=>{if(resting)return;records.push({name:program.exercises[exercise],kg:Number($("liveKg").value)||null,reps:Number($("liveReps").value)||null});if(set<2){set++;update();startRest()}else{say("Très bien, les trois séries sont terminées.");nextExercise()}});
 $("liveSkipRest").addEventListener("click",()=>{stopTimer();say("Repos terminé. À toi de jouer !")});
 $("liveNextExercise").addEventListener("click",nextExercise);
