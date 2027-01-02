@@ -1,0 +1,20 @@
+(()=>{"use strict";
+const $=id=>document.getElementById(id),dialog=$("coachLiveDialog");if(!dialog)return;
+const plans=[{reps:"8–12",rest:90,tip:"Garde les épaules stables et contrôle le retour."},{reps:"8–12",rest:90,tip:"Tire avec les coudes, sans donner d’élan."},{reps:"8–12",rest:90,tip:"Contrôle la descente et garde les poignets neutres."},{reps:"10–12",rest:90,tip:"Ramène les coudes vers l’arrière sans hausser les épaules."},{reps:"12–15",rest:60,tip:"Monte sans élan et redescends lentement."},{reps:"10–12",rest:60,tip:"Garde les coudes près du corps."},{reps:"10–12",rest:60,tip:"Évite de cambrer et contrôle chaque répétition."}];
+let program=null,exercise=0,set=0,records=[],timer=null,remaining=0,resting=false;
+function say(message){$("liveCoachSpeech").textContent=message;if($("liveVoiceToggle").checked&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.lang="fr-FR";u.rate=.96;u.pitch=1;speechSynthesis.speak(u)}}
+function stopTimer(){if(timer)clearInterval(timer);timer=null;resting=false;$("liveRestCard").hidden=true;$("liveSetDone").disabled=false}
+function clock(){return String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0")}
+function update(){const p=plans[exercise]||plans[plans.length-1];$("liveWorkoutName").textContent=program.name;$("liveExerciseCount").textContent="Exercice "+(exercise+1)+"/"+program.exercises.length;$("liveSetCount").textContent="Série "+(set+1)+"/3";$("liveExerciseName").textContent=program.exercises[exercise];$("liveExerciseFocus").textContent=p.tip;$("liveTargetReps").textContent=p.reps;$("liveTargetRest").textContent=p.rest+" s";$("liveProgressBar").style.width=((exercise*3+set)/(program.exercises.length*3)*100)+"%";$("liveKg").value="";$("liveReps").value=p.reps.split("–")[0]}
+function finish(){stopTimer();if(records.length){const p=window.__MYCOACH_GET_PROFILE__?.();if(p){p.sessions.push({name:program.name,date:new Date().toISOString(),exercises:program.exercises.map(n=>({name:n,sets:records.filter(r=>r.name===n).map(r=>({kg:r.kg,reps:r.reps}))})).filter(x=>x.sets.length),notes:"Séance guidée • "+records.length+" série(s) enregistrée(s)"});window.__MYCOACH_SAVE_RENDER__?.()}}if("speechSynthesis"in window)speechSynthesis.cancel();dialog.close()}
+function startRest(){remaining=(plans[exercise]||plans[6]).rest;resting=true;$("liveRestCard").hidden=false;$("liveSetDone").disabled=true;$("liveRestTimer").textContent=clock();say("Série enregistrée. Repos de "+remaining+" secondes. Respire et récupère.");timer=setInterval(()=>{remaining--;if(remaining<=0){stopTimer();say("C’est reparti ! Prépare ta prochaine série.")}else $("liveRestTimer").textContent=clock()},1000)}
+function nextExercise(){stopTimer();if(exercise<program.exercises.length-1){exercise++;set=0;update();say("On passe à "+program.exercises[exercise]+". Prends position, on commence quand tu es prêt.")}else{say("Bravo, tous les exercices sont terminés.");finish()}}
+function launch(index){program=window.__MYCOACH_PROGRAMS__?.[index];if(!program)return;exercise=0;set=0;records=[];update();$("liveVoiceToggle").checked=true;dialog.showModal();say("Bienvenue sur "+program.name+". On avance série après série. Commence quand tu es prêt.")}
+$("workouts").addEventListener("click",e=>{const b=e.target.closest("[data-program]");if(!b)return;e.preventDefault();launch(Number(b.dataset.program))});
+$("liveSetDone").addEventListener("click",()=>{if(resting)return;records.push({name:program.exercises[exercise],kg:Number($("liveKg").value)||null,reps:Number($("liveReps").value)||null});if(set<2){set++;update();startRest()}else{say("Très bien, les trois séries sont terminées.");nextExercise()}});
+$("liveSkipRest").addEventListener("click",()=>{stopTimer();say("Repos terminé. À toi de jouer !")});
+$("liveNextExercise").addEventListener("click",nextExercise);
+$("liveFinish").addEventListener("click",finish);
+$("liveClose").addEventListener("click",()=>{stopTimer();if("speechSynthesis"in window)speechSynthesis.cancel();dialog.close()});
+dialog.addEventListener("close",stopTimer);
+})();
